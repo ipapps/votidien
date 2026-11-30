@@ -101,51 +101,6 @@ class BallotCard extends StatelessWidget {
   }
 }
 
-/// The first round: every active candidate, in one column, then the blank
-/// vote.
-class CandidateList extends StatelessWidget {
-  const CandidateList({required this.ballot, super.key});
-
-  final VoteBallot ballot;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      itemCount: ballot.candidates.length + 1,
-      separatorBuilder: (context, index) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        if (index == ballot.candidates.length) {
-          return BlankCard(selected: ballot.blankPicked);
-        }
-        final candidate = ballot.candidates[index];
-        final selected = candidate.id == ballot.pickedId;
-        return BallotCard(
-          candidate: candidate,
-          selected: selected,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
-            child: Row(
-              children: [
-                Portrait(candidate: candidate, size: 60),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: CandidateName(
-                    candidate: candidate,
-                    nameColor: selected ? baroWhite : baroBlue,
-                    partyColor: selected ? baroWhite : baroMuted,
-                    twoLines: true,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// The second round: two cards of the same size, face to face, and the blank
 /// vote under them. Their sides
 /// change at each opening, like the order of the list, and no score shows

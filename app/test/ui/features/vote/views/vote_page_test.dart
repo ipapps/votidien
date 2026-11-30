@@ -9,7 +9,9 @@ import 'package:votidien/data/repositories/candidate_repository.dart';
 import 'package:votidien/data/repositories/reminder_repository.dart';
 import 'package:votidien/data/repositories/today_repository.dart';
 import 'package:votidien/data/repositories/vote_repository.dart';
+import 'package:votidien/domain/models/ballot_choice.dart';
 import 'package:votidien/ui/core/candidate_row.dart';
+import 'package:votidien/ui/core/dashed_line.dart';
 import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/core/theme.dart';
 import 'package:votidien/ui/features/vote/bloc/vote_bloc.dart';
@@ -27,6 +29,7 @@ void main() {
 
   VoteBallot ballot({
     int round = 1,
+    BallotChoice? lastChoice,
     String? pickedId,
     bool blankPicked = false,
     bool submitting = false,
@@ -41,6 +44,7 @@ void main() {
           ? DateTime.now().add(const Duration(hours: 1))
           : null,
       candidates: [alix, basile],
+      lastChoice: lastChoice,
       pickedId: pickedId,
       blankPicked: blankPicked,
       submitting: submitting,
@@ -262,6 +266,105 @@ void main() {
       );
 
       expect(find.textContaining('reconduit'), findsOneWidget);
+    });
+  });
+
+  group('the last vote', () {
+    double topOf(WidgetTester tester, Finder finder) {
+      return tester.getTopLeft(finder).dy;
+    }
+
+    testWidgets('comes first, under its title, set apart from the rest', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        ballot(lastChoice: const CandidateChoice('basile')),
+      );
+
+      final title = topOf(tester, find.text('Votre dernier vote'));
+      final last = topOf(tester, find.text('Renard'));
+      final line = topOf(tester, find.byType(DashedLine));
+      final rest = topOf(tester, find.text('Moreau'));
+      expect(title, lessThan(last));
+      expect(last, lessThan(line));
+      expect(line, lessThan(rest));
+    });
+
+    testWidgets('is not repeated below', (tester) async {
+      await pumpView(
+        tester,
+        ballot(lastChoice: const CandidateChoice('basile')),
+      );
+
+      expect(find.text('Renard'), findsOneWidget);
+    });
+
+    testWidgets('its title is a heading', (tester) async {
+      await pumpView(
+        tester,
+        ballot(lastChoice: const CandidateChoice('basile')),
+      );
+
+      expect(
+        tester.getSemantics(find.text('Votre dernier vote')),
+        isSemantics(isHeader: true),
+      );
+    });
+
+    testWidgets('is not picked in advance, and a tap picks it', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        ballot(lastChoice: const CandidateChoice('basile')),
+      );
+
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel(RegExp('Basile Renard')).first,
+        ),
+        isSemantics(isSelected: false, isButton: true),
+      );
+      await tester.tap(find.text('Renard'));
+
+      verify(() => bloc.add(const VoteCandidatePicked('basile'))).called(1);
+    });
+
+    testWidgets('picked, it is highlighted like any card', (tester) async {
+      await pumpView(
+        tester,
+        ballot(lastChoice: const CandidateChoice('basile'), pickedId: 'basile'),
+      );
+
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel(RegExp('Basile Renard')).first,
+        ),
+        isSemantics(isSelected: true, isButton: true),
+      );
+    });
+
+    testWidgets('a blank vote comes first, and leaves the bottom', (
+      tester,
+    ) async {
+      await pumpView(tester, ballot(lastChoice: const BlankChoice()));
+
+      expect(find.text('Vote blanc'), findsOneWidget);
+      expect(
+        topOf(tester, find.text('Vote blanc')),
+        lessThan(topOf(tester, find.text('Moreau'))),
+      );
+      expect(find.text('Votre dernier vote'), findsOneWidget);
+    });
+
+    testWidgets('without one, the list has no title and no line', (
+      tester,
+    ) async {
+      await pumpView(tester, ballot());
+
+      expect(find.text('Votre dernier vote'), findsNothing);
+      expect(find.byType(DashedLine), findsNothing);
     });
   });
 

@@ -209,22 +209,30 @@ class CeremonyBox extends StatelessWidget {
   }
 }
 
-/// The « A voté » stamp, slightly askew, like a rubber stamp.
+/// The « A voté » stamp, slightly askew, like a rubber stamp. The home sets
+/// a smaller one in its panel, drawn the same way at any [size].
 class CeremonyStamp extends StatelessWidget {
-  const CeremonyStamp({super.key});
+  const CeremonyStamp({this.size = 76, super.key});
+
+  /// The size of its letters; the frame follows.
+  final double size;
 
   @override
   Widget build(BuildContext context) {
+    final scale = size / 76;
     return Transform.rotate(
       angle: -0.1,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border.all(color: baroWhite, width: 5),
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          border: Border.all(color: baroWhite, width: 5 * scale),
+          borderRadius: BorderRadius.all(Radius.circular(12 * scale)),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-          child: Text('A voté', style: displayStyle(76, color: baroWhite)),
+          padding: EdgeInsets.symmetric(
+            horizontal: 18 * scale,
+            vertical: 4 * scale,
+          ),
+          child: Text('A voté', style: displayStyle(size, color: baroWhite)),
         ),
       ),
     );

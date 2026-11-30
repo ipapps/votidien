@@ -11,6 +11,7 @@ import 'package:votidien/data/repositories/vote_repository.dart';
 import 'package:votidien/domain/models/results.dart';
 import 'package:votidien/domain/models/today.dart';
 import 'package:votidien/ui/core/bar_race.dart';
+import 'package:votidien/ui/core/ceremony_parts.dart';
 import 'package:votidien/ui/core/day_strip.dart';
 import 'package:votidien/ui/core/duel_race.dart';
 import 'package:votidien/ui/core/french_format.dart';
@@ -20,6 +21,7 @@ import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/features/home/bloc/home_bloc.dart';
 import 'package:votidien/ui/features/home/views/home_page.dart';
 import 'package:votidien/ui/features/home/views/latest_results.dart';
+import 'package:votidien/ui/features/home/views/open_vote.dart';
 
 import '../../../../helpers/fixtures.dart';
 import '../../../../helpers/routed.dart';
@@ -166,6 +168,7 @@ void main() {
       expect(find.byType(LiveDot), findsOneWidget);
       expect(find.text('Voter au 1er tour'), findsOneWidget);
       expect(find.text('Je vote'), findsNothing);
+      expect(find.byType(VotedWatermark), findsNothing);
     });
 
     testWidgets('the strip shows the two rounds of the day', (tester) async {
@@ -267,9 +270,40 @@ void main() {
         loaded(today(open: openRound()), myDay: voted),
       );
 
-      expect(find.text('A voté'), findsOneWidget);
+      final stamp = tester.widget<CeremonyStamp>(find.byType(CeremonyStamp));
+      expect(stamp.size, 36);
+      expect(find.byType(VotedWatermark), findsOneWidget);
       expect(find.text('Résultats à 18h'), findsOneWidget);
       expect(find.text('Voter au 1er tour'), findsNothing);
+    });
+
+    testWidgets('the watermark stays silent for a screen reader', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        loaded(today(open: openRound()), myDay: voted),
+      );
+
+      final silent = tester.widget<ExcludeSemantics>(
+        find.descendant(
+          of: find.byType(VotedWatermark),
+          matching: find.byType(ExcludeSemantics),
+        ),
+      );
+      expect(silent.excluding, isTrue);
+      expect(find.bySemanticsLabel(RegExp('A voté')), findsOneWidget);
+    });
+
+    testWidgets('a vote still counted at the closing has no watermark', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        loaded(today(open: openRound()), myDay: voted, closing: true),
+      );
+
+      expect(find.byType(VotedWatermark), findsNothing);
     });
 
     testWidgets('having voted at the first round leaves the second', (
@@ -281,14 +315,59 @@ void main() {
       );
 
       expect(find.text('Voter au 2nd tour'), findsOneWidget);
+      expect(find.byType(VotedWatermark), findsNothing);
     });
 
-    testWidgets('a renewal is not spelled out on the home', (tester) async {
+    testWidgets("a renewal says yesterday's vote is renewed", (tester) async {
       await pumpView(
         tester,
         loaded(today(open: openRound()), myDay: renewing),
       );
 
+      expect(find.text("Vote d'hier reconduit"), findsOneWidget);
+      expect(find.text('Ou revoter pour le 1er tour'), findsOneWidget);
+      expect(find.text('Voter au 1er tour'), findsNothing);
+      expect(find.byType(VotedWatermark), findsNothing);
+    });
+
+    testWidgets('a renewal leaves a way to vote again', (tester) async {
+      await pumpView(
+        tester,
+        loaded(today(open: openRound()), myDay: renewing),
+      );
+
+      await tester.tap(find.text('Ou revoter pour le 1er tour'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('page /vote'), findsOneWidget);
+    });
+
+    testWidgets('the duel keeps its button, even with a renewal', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        loaded(today(open: openRound(round: 2)), myDay: renewing),
+      );
+
+      expect(find.text('Voter au 2nd tour'), findsOneWidget);
+      expect(find.textContaining('reconduit'), findsNothing);
+    });
+
+    testWidgets('a vote of the day comes before the renewal', (tester) async {
+      await pumpView(
+        tester,
+        loaded(
+          today(open: openRound()),
+          myDay: const MyDay(
+            votedRound1: true,
+            votedRound2: false,
+            renewing: true,
+          ),
+        ),
+      );
+
+      expect(find.byType(CeremonyStamp), findsOneWidget);
       expect(find.textContaining('reconduit'), findsNothing);
     });
 

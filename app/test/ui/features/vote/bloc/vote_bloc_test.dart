@@ -32,6 +32,7 @@ void main() {
   }
 
   VoteBallot ballot({
+    BallotChoice? lastChoice,
     String? pickedId,
     bool blankPicked = false,
     bool renew = false,
@@ -45,6 +46,7 @@ void main() {
       closesAt: '18:00',
       deadline: deadline,
       candidates: [alix],
+      lastChoice: lastChoice,
       pickedId: pickedId,
       blankPicked: blankPicked,
       renew: renew,
@@ -83,6 +85,9 @@ void main() {
       candidateRepository.getCandidates,
     ).thenAnswer((_) async => [alix, withdrawn]);
     when(voteRepository.getMyDay).thenAnswer((_) async => null);
+    when(
+      () => voteRepository.getLastChoice(round: 1),
+    ).thenAnswer((_) async => null);
   });
 
   group('opening', () {
@@ -223,6 +228,99 @@ void main() {
       build: build,
       act: (bloc) => bloc.add(const VoteStarted()),
       expect: () => const [VoteLoading(), VoteFailure()],
+    );
+  });
+
+  group('the last vote', () {
+    const signedIn = MyDay(
+      votedRound1: false,
+      votedRound2: false,
+      renewing: false,
+    );
+
+    void lastIs(BallotChoice? choice) {
+      when(
+        () => voteRepository.getLastChoice(round: 1),
+      ).thenAnswer((_) async => choice);
+    }
+
+    setUp(
+      () => when(voteRepository.getMyDay).thenAnswer((_) async => signedIn),
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'comes first, without being picked',
+      setUp: () => lastIs(const CandidateChoice('alix')),
+      build: build,
+      act: (bloc) => bloc.add(const VoteStarted()),
+      expect: () => [
+        const VoteLoading(),
+        ballot(lastChoice: const CandidateChoice('alix')),
+      ],
+      verify: (bloc) {
+        final state = bloc.state as VoteBallot;
+        expect(state.lastCandidate, alix);
+        expect(state.choice, isNull);
+      },
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'a blank vote comes first too',
+      setUp: () => lastIs(const BlankChoice()),
+      build: build,
+      act: (bloc) => bloc.add(const VoteStarted()),
+      expect: () => [
+        const VoteLoading(),
+        ballot(lastChoice: const BlankChoice()),
+      ],
+      verify: (bloc) => expect((bloc.state as VoteBallot).lastCandidate, null),
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'a withdrawn candidate is not offered',
+      setUp: () => lastIs(const CandidateChoice('zoe')),
+      build: build,
+      act: (bloc) => bloc.add(const VoteStarted()),
+      expect: () => [const VoteLoading(), ballot()],
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'nothing remembered offers nothing',
+      build: build,
+      act: (bloc) => bloc.add(const VoteStarted()),
+      expect: () => [const VoteLoading(), ballot()],
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'is not offered without a session',
+      setUp: () {
+        lastIs(const CandidateChoice('alix'));
+        when(voteRepository.getMyDay).thenAnswer((_) async => null);
+      },
+      build: build,
+      act: (bloc) => bloc.add(const VoteStarted()),
+      expect: () => [const VoteLoading(), ballot()],
+      verify: (_) => verifyNever(
+        () => voteRepository.getLastChoice(round: any(named: 'round')),
+      ),
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'the duel offers none',
+      setUp: () {
+        lastIs(const CandidateChoice('alix'));
+        when(todayRepository.getToday).thenAnswer(
+          (_) async => today(open: openRound(round: 2), duel: duel),
+        );
+      },
+      build: build,
+      act: (bloc) => bloc.add(const VoteStarted()),
+      verify: (bloc) {
+        expect((bloc.state as VoteBallot).lastChoice, isNull);
+        verifyNever(
+          () => voteRepository.getLastChoice(round: any(named: 'round')),
+        );
+      },
     );
   });
 
@@ -684,9 +782,12 @@ void main() {
   });
 
   test('a ballot keeps its candidates and its deadline when copied', () {
-    final copy = ballot().copyWith(pickedId: 'alix');
+    final copy = ballot(
+      lastChoice: const CandidateChoice('alix'),
+    ).copyWith(pickedId: 'alix');
 
     expect(copy.candidates, <Candidate>[alix]);
+    expect(copy.lastChoice, const CandidateChoice('alix'));
     expect(copy.deadline, deadline);
     expect(copy.day, '2027-01-12');
   });

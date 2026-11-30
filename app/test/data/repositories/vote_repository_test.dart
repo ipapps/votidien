@@ -63,31 +63,25 @@ void main() {
     });
 
     test('comes from the server', () async {
-      when(
-        () => client.fetchMyDay('session'),
-      ).thenAnswer((_) async => const MyDayApiModel(myDay));
+      when(() => client.fetchMyDay('session'))
+          .thenAnswer((_) async => const MyDayApiModel(myDay));
 
       expect(await repository.getMyDay(), myDay);
     });
 
     test('an expired session is forgotten', () async {
-      when(
-        () => client.fetchMyDay('session'),
-      ).thenThrow(const VoteApiException(401));
+      when(() => client.fetchMyDay('session'))
+          .thenThrow(const VoteApiException(401));
 
       expect(await repository.getMyDay(), isNull);
       verify(session.clearSession).called(1);
     });
 
     test('another failure keeps the session', () async {
-      when(
-        () => client.fetchMyDay('session'),
-      ).thenThrow(const VoteApiException(500));
+      when(() => client.fetchMyDay('session'))
+          .thenThrow(const VoteApiException(500));
 
-      await expectLater(
-        repository.getMyDay(),
-        throwsA(isA<VoteUnavailable>()),
-      );
+      await expectLater(repository.getMyDay(), throwsA(isA<VoteUnavailable>()));
       verifyNever(session.clearSession);
     });
   });
@@ -110,9 +104,8 @@ void main() {
         renew: false,
       );
 
-      final [key, value] = verify(
-        () => store.write(captureAny(), captureAny()),
-      ).captured;
+      final [key, value] = verify(() => store.write(captureAny(), captureAny()))
+          .captured;
       expect(key, 'choice_round_1');
       expect(jsonDecode(value as String), {'day': '2027-01-12', 'blank': true});
     });
@@ -129,9 +122,8 @@ void main() {
 
       await sendVote();
 
-      final [key, value] = verify(
-        () => store.write(captureAny(), captureAny()),
-      ).captured;
+      final [key, value] = verify(() => store.write(captureAny(), captureAny()))
+          .captured;
       expect(key, 'choice_round_1');
       expect(jsonDecode(value as String), {
         'day': '2027-01-12',
@@ -163,9 +155,7 @@ void main() {
 
         await expectLater(
           sendVote(),
-          throwsA(
-            isA<VoteRefused>().having((e) => e.reason, 'reason', reason),
-          ),
+          throwsA(isA<VoteRefused>().having((e) => e.reason, 'reason', reason)),
         );
       }
     });
@@ -193,9 +183,7 @@ void main() {
 
   group('the remembered choice', () {
     void stored(String? value) {
-      when(
-        () => store.read('choice_round_2'),
-      ).thenAnswer((_) async => value);
+      when(() => store.read('choice_round_2')).thenAnswer((_) async => value);
     }
 
     Future<BallotChoice?> read() {
@@ -239,6 +227,51 @@ void main() {
     });
   });
 
+  group('the last choice', () {
+    void stored(String? value) {
+      when(() => store.read('choice_round_1')).thenAnswer((_) async => value);
+    }
+
+    Future<BallotChoice?> read() => repository.getLastChoice(round: 1);
+
+    test('is empty at first', () async {
+      stored(null);
+
+      expect(await read(), isNull);
+    });
+
+    test('is given back whatever its day', () async {
+      stored('{"day":"2027-01-03","candidate":"alix"}');
+
+      expect(await read(), const CandidateChoice('alix'));
+    });
+
+    test('a blank vote is given back as blank', () async {
+      stored('{"day":"2027-01-03","blank":true}');
+
+      expect(await read(), const BlankChoice());
+    });
+
+    test('ignores anything else', () async {
+      stored('{"day":3}');
+
+      expect(await read(), isNull);
+    });
+
+    test('a damaged value is not offered', () async {
+      stored('{"day":');
+
+      expect(await read(), isNull);
+    });
+
+    test('a store that cannot be read offers nothing', () async {
+      when(() => store.read('choice_round_1'))
+          .thenThrow(const FormatException('locked'));
+
+      expect(await read(), isNull);
+    });
+  });
+
   group('stopping the renewal', () {
     test('calls the server', () async {
       when(() => client.stopRenewal('session')).thenAnswer((_) async {});
@@ -255,9 +288,8 @@ void main() {
     });
 
     test('a failure is unavailable', () {
-      when(
-        () => client.stopRenewal('session'),
-      ).thenThrow(const VoteApiException(500));
+      when(() => client.stopRenewal('session'))
+          .thenThrow(const VoteApiException(500));
 
       expect(repository.stopRenewal(), throwsA(isA<VoteUnavailable>()));
     });
@@ -284,14 +316,10 @@ void main() {
     });
 
     test('a failure keeps everything on the phone', () async {
-      when(
-        () => client.forgetMe('session'),
-      ).thenThrow(const VoteApiException(500));
+      when(() => client.forgetMe('session'))
+          .thenThrow(const VoteApiException(500));
 
-      await expectLater(
-        repository.forgetMe(),
-        throwsA(isA<VoteUnavailable>()),
-      );
+      await expectLater(repository.forgetMe(), throwsA(isA<VoteUnavailable>()));
       verifyNever(session.clearSession);
       verifyNever(() => store.delete(any()));
     });

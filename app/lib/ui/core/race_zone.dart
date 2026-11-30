@@ -1,6 +1,5 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
+import 'package:votidien/ui/core/dashed_line.dart';
 import 'package:votidien/ui/core/race_row.dart';
 import 'package:votidien/ui/core/theme.dart';
 
@@ -73,35 +72,10 @@ class QualificationZone extends StatelessWidget {
           top: height + raceZoneGap / 2,
           left: 0,
           right: 0,
-          height: 1.5,
-          child: const CustomPaint(painter: _DashedLine()),
+          height: DashedLine.thickness,
+          child: const DashedLine(),
         ),
       ],
     );
   }
-}
-
-class _DashedLine extends CustomPainter {
-  const _DashedLine();
-
-  static const _dash = 6.0;
-  static const _space = 4.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = baroBlueLight
-      ..strokeWidth = size.height;
-    final y = size.height / 2;
-    for (var x = 0.0; x < size.width; x += _dash + _space) {
-      canvas.drawLine(
-        Offset(x, y),
-        Offset(min(x + _dash, size.width), y),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedLine old) => false;
 }

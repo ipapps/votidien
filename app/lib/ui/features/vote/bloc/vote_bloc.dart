@@ -72,19 +72,35 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
         return;
       }
 
+      final ballot = _ballotOf(candidates, today);
       emit(
         VoteBallot(
           day: today.day,
           round: open.round,
           closesAt: open.closesAt,
           deadline: today.deadline(readAt),
-          candidates: _ballotOf(candidates, today),
+          candidates: ballot,
+          lastChoice: myDay == null || open.round != 1
+              ? null
+              : await _lastChoiceOn(ballot),
           renew: myDay?.renewing ?? false,
         ),
       );
     } on Exception {
       emit(const VoteFailure());
     }
+  }
+
+  /// The last vote of this phone, never for a candidate off the ballot: a
+  /// withdrawn one simply leaves the top of the list.
+  Future<BallotChoice?> _lastChoiceOn(List<Candidate> ballot) async {
+    final last = await _voteRepository.getLastChoice(round: 1);
+    return switch (last) {
+      CandidateChoice(:final candidateId)
+          when !ballot.any((candidate) => candidate.id == candidateId) =>
+        null,
+      _ => last,
+    };
   }
 
   /// Nobody gets the top of the list twice: the order changes at each opening.

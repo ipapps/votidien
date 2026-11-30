@@ -4,29 +4,42 @@ import 'package:votidien/ui/core/theme.dart';
 
 /// The blue block at the top of a screen, rounded towards the content.
 class BluePanel extends StatelessWidget {
-  const BluePanel({required this.child, super.key});
+  const BluePanel({required this.child, this.backdrop, super.key});
+
+  static const _shape = BorderRadius.vertical(bottom: Radius.circular(32));
 
   final Widget child;
 
+  /// Drawn under the content, across the whole panel, and cut to its shape.
+  final Widget? backdrop;
+
   @override
   Widget build(BuildContext context) {
+    final content = SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: baroWhite),
+          child: child,
+        ),
+      ),
+    );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: baroBlue,
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-            child: DefaultTextStyle.merge(
-              style: const TextStyle(color: baroWhite),
-              child: child,
-            ),
+        decoration: const BoxDecoration(color: baroBlue, borderRadius: _shape),
+        child: switch (backdrop) {
+          final backdrop? => Stack(
+            children: [
+              Positioned.fill(
+                child: ClipRRect(borderRadius: _shape, child: backdrop),
+              ),
+              content,
+            ],
           ),
-        ),
+          null => content,
+        },
       ),
     );
   }

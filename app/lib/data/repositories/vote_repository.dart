@@ -99,18 +99,37 @@ class VoteRepository {
   }
 
   /// The choice made on this phone for this round today. Each round keeps a
-  /// single value, overwritten every day: no journey is ever stored here.
+  /// single value, overwritten at every vote: no journey is ever stored here.
   Future<BallotChoice?> getChoice({
     required String day,
     required int round,
   }) async {
-    final stored = await _store.read(_choiceKey(round));
+    return _decode(
+      await _store.read(_choiceKey(round)),
+      keep: (storedDay) => storedDay == day,
+    );
+  }
+
+  /// The last choice made on this phone for this round, whatever its day, so
+  /// the ballot can offer it first. Unreadable, it is simply not offered.
+  Future<BallotChoice?> getLastChoice({required int round}) async {
+    try {
+      return _decode(await _store.read(_choiceKey(round)), keep: (_) => true);
+    } on Exception {
+      return null;
+    }
+  }
+
+  BallotChoice? _decode(
+    String? stored, {
+    required bool Function(String day) keep,
+  }) {
     if (stored == null) return null;
     return switch (jsonDecode(stored)) {
-      {'day': final String storedDay, 'candidate': final String candidate}
-          when storedDay == day =>
+      {'day': final String day, 'candidate': final String candidate}
+          when keep(day) =>
         CandidateChoice(candidate),
-      {'day': final String storedDay, 'blank': true} when storedDay == day =>
+      {'day': final String day, 'blank': true} when keep(day) =>
         const BlankChoice(),
       _ => null,
     };

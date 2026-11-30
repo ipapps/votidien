@@ -48,6 +48,7 @@ final class VoteBallot extends VoteState {
     required this.closesAt,
     required this.deadline,
     required this.candidates,
+    this.lastChoice,
     this.pickedId,
     this.blankPicked = false,
     this.renew = false,
@@ -63,6 +64,10 @@ final class VoteBallot extends VoteState {
 
   /// In a random order, drawn once for this opening.
   final List<Candidate> candidates;
+
+  /// The last vote made on this phone, offered first on the ballot of the
+  /// first round, and never picked in advance.
+  final BallotChoice? lastChoice;
   final String? pickedId;
 
   /// A blank vote is picked instead of a candidate. Never both.
@@ -73,6 +78,13 @@ final class VoteBallot extends VoteState {
 
   /// The last attempt failed for a reason the person can retry.
   final bool problem;
+
+  /// The candidate of [lastChoice], at the top of the ballot.
+  Candidate? get lastCandidate => switch (lastChoice) {
+    CandidateChoice(:final candidateId) =>
+      candidates.where((candidate) => candidate.id == candidateId).firstOrNull,
+    _ => null,
+  };
 
   /// What the vote would send, if anything is picked.
   BallotChoice? get choice {
@@ -99,6 +111,7 @@ final class VoteBallot extends VoteState {
       closesAt: closesAt,
       deadline: deadline,
       candidates: candidates,
+      lastChoice: lastChoice,
       pickedId: unpick ? null : pickedId ?? this.pickedId,
       blankPicked: blankPicked ?? this.blankPicked,
       renew: renew ?? this.renew,
@@ -115,6 +128,7 @@ final class VoteBallot extends VoteState {
     closesAt,
     deadline,
     candidates,
+    lastChoice,
     pickedId,
     blankPicked,
     renew,

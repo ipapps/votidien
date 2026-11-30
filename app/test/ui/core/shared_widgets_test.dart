@@ -173,6 +173,36 @@ void main() {
     });
   });
 
+  group('BluePanel', () {
+    testWidgets('draws its backdrop under the content, cut to its shape', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        screen(
+          const BluePanel(
+            backdrop: Text('Fond'),
+            child: Text('Devant'),
+          ),
+        ),
+      );
+
+      expect(
+        find.ancestor(of: find.text('Fond'), matching: find.byType(ClipRRect)),
+        findsOneWidget,
+      );
+      final stack = tester.widget<Stack>(
+        find.ancestor(of: find.text('Devant'), matching: find.byType(Stack)),
+      );
+      expect(stack.children.first, isA<Positioned>());
+    });
+
+    testWidgets('has no backdrop unless given one', (tester) async {
+      await tester.pumpWidget(screen(const BluePanel(child: Text('Devant'))));
+
+      expect(find.byType(ClipRRect), findsNothing);
+    });
+  });
+
   group('TitlePanel', () {
     testWidgets('goes back', (tester) async {
       await tester.pumpWidget(

@@ -16,6 +16,7 @@ import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/core/theme.dart';
 import 'package:votidien/ui/features/vote/bloc/vote_bloc.dart';
 import 'package:votidien/ui/features/vote/views/ballot.dart';
+import 'package:votidien/ui/features/vote/views/candidate_list.dart';
 import 'package:votidien/ui/features/vote/views/voted_view.dart';
 
 class VotePage extends StatelessWidget {
