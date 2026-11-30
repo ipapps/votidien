@@ -1,0 +1,122 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.name, c.sex, c.birth_date, c.party, c.program_url, c.active,\n                p.image AS \"photo?\", l.image AS \"logo?\"\n         FROM candidates c\n         LEFT JOIN candidate_photos p ON p.candidate_id = c.id\n         LEFT JOIN candidate_logos l ON l.candidate_id = c.id\n         ORDER BY c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "candidates",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "candidates",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "sex",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "candidates",
+            "name": "sex"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "birth_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "candidates",
+            "name": "birth_date"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "party",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "candidates",
+            "name": "party"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "program_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "candidates",
+            "name": "program_url"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "active",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "candidates",
+            "name": "active"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "photo?",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "candidate_photos",
+            "name": "image"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "logo?",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "candidate_logos",
+            "name": "image"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "20efbd369e37af17962f0d90625a64b48e4b9352e6130faa7edc5d88441b7665"
+}

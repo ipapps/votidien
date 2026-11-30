@@ -1,0 +1,103 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:votidien/app.dart';
+import 'package:votidien/data/services/device_proof_service.dart';
+import 'package:votidien/ui/features/home/views/home_page.dart';
+import 'package:votidien/ui/features/site/views/site_page.dart';
+
+import 'helpers/fixtures.dart';
+
+void main() {
+  Repositories mocked() {
+    final todayRepository = MockTodayRepository();
+    final candidates = MockCandidateRepository();
+    final votes = MockVoteRepository();
+    when(todayRepository.getToday).thenAnswer((_) async => today());
+    when(
+      candidates.getCandidatesById,
+    ).thenAnswer((_) async => candidatesById);
+    when(votes.getMyDay).thenAnswer((_) async => null);
+    final reminders = MockReminderRepository();
+    when(() => reminders.sync(any())).thenAnswer((_) async {});
+    when(() => reminders.syncRenewal(any())).thenAnswer((_) async {});
+    return Repositories(
+      candidates: candidates,
+      today: todayRepository,
+      results: MockResultsRepository(),
+      session: MockSessionRepository(),
+      votes: votes,
+      reminders: reminders,
+    );
+  }
+
+  testWidgets('opens on the day, in French', (tester) async {
+    await tester.pumpWidget(App(repositories: mocked()));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HomePage), findsOneWidget);
+    final context = tester.element(find.byType(HomePage));
+    expect(Localizations.localeOf(context), const Locale('fr'));
+  });
+
+  testWidgets('keeps a dark status bar on the white pages', (tester) async {
+    await tester.pumpWidget(App(repositories: mocked()));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AnnotatedRegion<SystemUiOverlayStyle> &&
+            widget.value == SystemUiOverlayStyle.dark,
+      ),
+      findsOneWidget,
+    );
+  });
+
+  test('connects every repository', () {
+    final repositories = Repositories.connect(
+      filesUrl: Uri.parse('https://cdn.test'),
+      apiUrl: Uri.parse('https://api.test'),
+      identities: const [],
+      deviceProof: AppleDeviceProof(),
+    );
+
+    expect(repositories.session.providers, isEmpty);
+  });
+  testWidgets('the website opens on the day, in French', (tester) async {
+    final todayRepository = MockTodayRepository();
+    final candidates = MockCandidateRepository();
+    when(todayRepository.getToday).thenAnswer((_) async => today());
+    when(
+      candidates.getCandidatesById,
+    ).thenAnswer((_) async => candidatesById);
+
+    await tester.pumpWidget(
+      Site(
+        repositories: SiteRepositories(
+          candidates: candidates,
+          today: todayRepository,
+          results: MockResultsRepository(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(SitePage), findsOneWidget);
+    final context = tester.element(find.byType(SitePage));
+    expect(Localizations.localeOf(context), const Locale('fr'));
+    expect(find.text('Vote fermé'), findsOneWidget);
+  });
+
+  test('the website reads the public files of its own origin', () {
+    final repositories = SiteRepositories.connect(
+      filesUrl: Uri.parse('https://votidien.test/'),
+    );
+
+    expect(repositories.candidates, isNotNull);
+    expect(repositories.today, isNotNull);
+    expect(repositories.results, isNotNull);
+  });
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO votes (voter_key, day, round, candidate_id, voted_at, origin)\n                 VALUES ($1, $2, $3, 'a', $4, 'renewed')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bpchar",
+        "Date",
+        "Int2",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "22cbb37af9c07d3236d3b8b43129dcb7c38ef3612a516e97051488841328ec73"
+}

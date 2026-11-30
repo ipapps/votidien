@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM renewals WHERE voter_key = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bpchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "41e2d7c6694b48bc6442a21d83e3b81a78077007ef5d32ba0dd517fd4f06d14c"
+}

@@ -1,0 +1,42 @@
+# The monthly drill of tool/backup_drill.sh: a throwaway database on a Mac, and
+# the restoration job with the read key. Nothing is kept on disk.
+name: votidien-backup-drill
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: votidien
+      POSTGRES_PASSWORD: votidien
+      POSTGRES_DB: votidien
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U votidien"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  restore:
+    build: ./backup
+    profiles: [jobs]
+    entrypoint: ["/usr/local/bin/restore.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: votidien
+      PGPASSWORD: votidien
+      PGDATABASE: votidien
+      BACKUP_BUCKET: ${BACKUP_BUCKET:?}
+      BACKUP_IDENTITY: /keys/backup-key.txt
+      RCLONE_CONFIG_OFFSITE_TYPE: s3
+      RCLONE_CONFIG_OFFSITE_PROVIDER: ${BACKUP_PROVIDER:-OVHcloud}
+      RCLONE_CONFIG_OFFSITE_ENDPOINT: ${BACKUP_ENDPOINT:?}
+      RCLONE_CONFIG_OFFSITE_REGION: ${BACKUP_REGION:?}
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${BACKUP_READ_ACCESS_KEY:?}
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${BACKUP_READ_SECRET_KEY:?}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    tmpfs:
+      - /work:uid=70
+    volumes:
+      - ${BACKUP_KEYS:?}:/keys:ro

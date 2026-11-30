@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT previous.candidate_id AS \"from_id!\",\n                current_vote.candidate_id AS \"to_id!\",\n                count(*) AS \"voters!\"\n         FROM votes current_vote\n         CROSS JOIN LATERAL (\n             SELECT earlier.candidate_id FROM votes earlier\n             WHERE earlier.voter_key = current_vote.voter_key\n               AND earlier.round = 1\n               AND earlier.origin = 'direct'\n               AND earlier.day < $1\n               AND earlier.candidate_id IS NOT NULL\n             ORDER BY earlier.day DESC\n             LIMIT 1\n         ) previous\n         WHERE current_vote.day = $1\n           AND current_vote.round = 1\n           AND current_vote.candidate_id IS NOT NULL\n         GROUP BY previous.candidate_id, current_vote.candidate_id\n         ORDER BY 1, 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "from_id!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "candidate_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "to_id!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "candidate_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "voters!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "74b3411cb2335196db778c0ca8278de58d7040e8be62766a25998aa495411550"
+}

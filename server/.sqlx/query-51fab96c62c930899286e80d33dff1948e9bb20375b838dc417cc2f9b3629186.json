@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO duels VALUES ($1, 'a', 'b')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "51fab96c62c930899286e80d33dff1948e9bb20375b838dc417cc2f9b3629186"
+}

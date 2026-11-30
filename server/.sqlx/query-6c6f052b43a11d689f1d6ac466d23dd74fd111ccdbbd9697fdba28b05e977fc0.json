@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT candidate_id, origin FROM votes",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "candidate_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "candidate_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "origin",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "origin"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "6c6f052b43a11d689f1d6ac466d23dd74fd111ccdbbd9697fdba28b05e977fc0"
+}

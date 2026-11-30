@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO voters (voter_key, first_seen) VALUES ($1, $2)\n         ON CONFLICT (voter_key) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bpchar",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "02cd781bd25b930dfe5ff63af943b19a11b8bf5d57d935095926dc95eb7c6a50"
+}

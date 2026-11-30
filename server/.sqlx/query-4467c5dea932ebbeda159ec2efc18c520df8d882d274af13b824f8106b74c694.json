@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT direct_votes, renewed_votes FROM round_blanks WHERE day = $1 AND round = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "direct_votes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "round_blanks",
+            "name": "direct_votes"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "renewed_votes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "round_blanks",
+            "name": "renewed_votes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "4467c5dea932ebbeda159ec2efc18c520df8d882d274af13b824f8106b74c694"
+}

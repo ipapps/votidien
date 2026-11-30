@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO round_closures (day, round, closed_at) VALUES ($1, $2, $3)\n         ON CONFLICT (day, round) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Int2",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9b62cc2842db219eca2170546d9afe4e267013778cd3bf2482723e190a800ce1"
+}

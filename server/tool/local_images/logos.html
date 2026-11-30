@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Logos des partis fictifs</title>
+<!--
+  The logos of the six fictitious parties of local_seed.sql, one per page:
+  logos.html#alix-moreau shows the logo of Alix Moreau's party, 600 x 200, on
+  a transparent ground. embed.py takes each one with Chrome.
+  A badge with the Greek letter of the party, then its name, in the muted
+  colour of its old placeholder. Six shapes, so that they read apart, and
+  nothing that recalls a real party.
+-->
+<style>
+@font-face {
+  font-family: "Archivo";
+  src: url("../../../app/assets/fonts/Archivo.ttf") format("truetype");
+  font-weight: 100 900;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 600px;
+  height: 200px;
+  overflow: hidden;
+  background: transparent;
+}
+
+.logo {
+  display: none;
+  align-items: center;
+  gap: 28px;
+  width: 600px;
+  height: 200px;
+  padding: 0 12px;
+  color: var(--c);
+}
+
+.logo.shown {
+  display: flex;
+}
+
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+  background: var(--c);
+  color: #ffffff;
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: 128px;
+  font-style: italic;
+  line-height: 1;
+}
+
+.circle { border-radius: 50%; }
+.square { border-radius: 36px; }
+.diamond { width: 150px; height: 150px; margin: 0 13px; border-radius: 24px; transform: rotate(45deg); }
+.diamond span { transform: rotate(-45deg); }
+.hexagon { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+.shield { border-radius: 24px 24px 88px 88px; }
+.ring { border-radius: 50%; background: transparent; border: 18px solid var(--c); color: var(--c); }
+
+.name {
+  font-family: "Archivo", system-ui, sans-serif;
+  line-height: 1;
+}
+
+.name small {
+  display: block;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.name strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 92px;
+  font-weight: 800;
+}
+</style>
+</head>
+<body>
+<div class="logo" id="alix-moreau" style="--c:#5a78aa">
+  <div class="badge circle"><span>α</span></div>
+  <div class="name"><small>Mouvement</small><strong>Alpha</strong></div>
+</div>
+<div class="logo" id="basile-renard" style="--c:#aa6e5a">
+  <div class="badge square"><span>β</span></div>
+  <div class="name"><small>Union</small><strong>Bêta</strong></div>
+</div>
+<div class="logo" id="camille-aubert" style="--c:#6e966e">
+  <div class="badge ring"><span>γ</span></div>
+  <div class="name"><small>Parti</small><strong>Gamma</strong></div>
+</div>
+<div class="logo" id="dorian-vasseur" style="--c:#8c6ea0">
+  <div class="badge hexagon"><span>δ</span></div>
+  <div class="name"><small>Rassemblement</small><strong>Delta</strong></div>
+</div>
+<div class="logo" id="elise-fontaine" style="--c:#aa965a">
+  <div class="badge diamond"><span>ε</span></div>
+  <div class="name"><small>Alliance</small><strong>Epsilon</strong></div>
+</div>
+<div class="logo" id="fanny-lacombe" style="--c:#648c96">
+  <div class="badge shield"><span>ζ</span></div>
+  <div class="name"><small>Collectif</small><strong>Zêta</strong></div>
+</div>
+<script>
+  document.getElementById(location.hash.slice(1))?.classList.add("shown");
+</script>
+</body>
+</html>

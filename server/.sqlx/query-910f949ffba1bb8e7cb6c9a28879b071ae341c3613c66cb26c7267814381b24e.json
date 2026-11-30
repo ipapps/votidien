@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT voter_key FROM voters",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "voter_key",
+        "type_info": "Bpchar",
+        "origin": {
+          "Table": {
+            "table": "voters",
+            "name": "voter_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "910f949ffba1bb8e7cb6c9a28879b071ae341c3613c66cb26c7267814381b24e"
+}

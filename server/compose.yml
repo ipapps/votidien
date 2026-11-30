@@ -1,0 +1,109 @@
+# Production stack for the VPS: docker compose up --detach --build
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?}
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site.caddy:/etc/caddy/site.caddy:ro
+      - caddy_data:/data
+      - public:/srv/public:ro
+      - ./site:/srv/site:ro
+      # The website, built on the Mac, never committed.
+      - ./web:/srv/web:ro
+      # The Cloudflare origin certificate, written on the VPS, never committed.
+      - ./origin:/etc/caddy/origin:ro
+    depends_on:
+      api:
+        condition: service_started
+
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://votidien:${POSTGRES_PASSWORD:?}@db:5432/votidien
+      ELECTION_FIRST_ROUND: "2027-04-18"
+      ELECTION_SECOND_ROUND: "2027-05-02"
+      VOTE_OPENS_AT: "08:00"
+      FIRST_ROUND_CLOSES_AT: "18:00"
+      SECOND_ROUND_CLOSES_AT: "20:00"
+      VOTER_SECRET: ${VOTER_SECRET:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:?}
+      GOOGLE_WEB_CLIENT_ID: ${GOOGLE_WEB_CLIENT_ID:?}
+      APPLE_BUNDLE_IDS: ${APPLE_BUNDLE_IDS:?}
+      APPLE_APP_ID: ${APPLE_APP_ID:?}
+      ANDROID_PACKAGE: ${ANDROID_PACKAGE:?}
+      PLAY_SERVICE_EMAIL: ${PLAY_SERVICE_EMAIL:?}
+      PLAY_SERVICE_KEY: ${PLAY_SERVICE_KEY:?}
+    # The back-office stays on the VPS: reach it with an SSH tunnel, never
+    # through Caddy.
+    ports:
+      - "127.0.0.1:3001:3001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - public:/srv/public
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Daily, encrypted, and sent away from this machine. Only this service holds
+  # the keys of the backup storage, and VOTER_SECRET never comes near it.
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: votidien
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: votidien
+      BACKUP_AT: "21:00"
+      BACKUP_RECIPIENT: ${BACKUP_RECIPIENT:?}
+      BACKUP_BUCKET: ${BACKUP_BUCKET:?}
+      RCLONE_CONFIG_OFFSITE_TYPE: s3
+      RCLONE_CONFIG_OFFSITE_PROVIDER: OVHcloud
+      RCLONE_CONFIG_OFFSITE_ENDPOINT: ${BACKUP_ENDPOINT:?}
+      RCLONE_CONFIG_OFFSITE_REGION: ${BACKUP_REGION:?}
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY:?}
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${BACKUP_SECRET_KEY:?}
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - backup_work:/work
+    depends_on:
+      api:
+        condition: service_started
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: votidien
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: votidien
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U votidien"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  backup_work:
+  caddy_data:
+  db_data:
+  public:

@@ -1,0 +1,36 @@
+# No `log` directive on purpose: access logs would record IP addresses.
+{
+	admin off
+}
+
+# The website, the written pages and the /app link: see that file.
+import site.caddy
+
+{$API_DOMAIN} {
+	reverse_proxy api:3000
+}
+
+# Origin of the public files, of the website and of its written pages.
+# Cloudflare sits in front of this host only, so the certificate is
+# Cloudflare's origin certificate, which only Cloudflare trusts, instead of an
+# automatic one.
+{$PUBLIC_DOMAIN} {
+	tls /etc/caddy/origin/cert.pem /etc/caddy/origin/key.pem
+	encode zstd gzip
+
+	# Cloudflare follows these lifetimes. Five seconds bring the results out
+	# right after a close, without any Cloudflare key.
+	# A photo is named after its content, so it can stay longer.
+	handle /v1/* {
+		root * /srv/public
+		# Not `header ?Cache-Control`: a 404 needs a lifetime too, or Cloudflare
+		# keeps it for three minutes and hides a file published right after.
+		@photos path /v1/photos/*
+		@files not path /v1/photos/*
+		header @photos Cache-Control "public, max-age=86400"
+		header @files Cache-Control "public, max-age=5"
+		file_server
+	}
+
+	import site
+}

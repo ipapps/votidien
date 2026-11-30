@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT day, round FROM round_closures ORDER BY day, round",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "round_closures",
+            "name": "day"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "round",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "round_closures",
+            "name": "round"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "5da903f232be4ee2880e56b41d09315f36360f607b5a4649b15be05d22c90be8"
+}

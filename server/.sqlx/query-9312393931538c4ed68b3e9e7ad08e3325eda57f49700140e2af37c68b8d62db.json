@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT voted_at, origin FROM votes",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "voted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "voted_at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "origin",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "origin"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "9312393931538c4ed68b3e9e7ad08e3325eda57f49700140e2af37c68b8d62db"
+}

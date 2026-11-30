@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO finalists (first_id, second_id) VALUES ($1, $2)\n         ON CONFLICT (only_row) DO UPDATE SET\n             first_id = EXCLUDED.first_id,\n             second_id = EXCLUDED.second_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e2cad37de3b733fea80ec9980a689c2fdb72f218c81c0c05586aeed4292a3e77"
+}

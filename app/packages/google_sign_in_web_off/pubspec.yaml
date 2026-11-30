@@ -1,0 +1,19 @@
+name: google_sign_in_web_off
+description: "Replaces the web part of google_sign_in with nothing."
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: ^3.13.7
+  flutter: ">=3.47.0"
+
+# An implementation that the app depends on directly wins over the one that
+# google_sign_in endorses. Only the web is declared: iOS and Android keep the
+# real sign-in.
+flutter:
+  plugin:
+    implements: google_sign_in
+    platforms:
+      web:
+        pluginClass: GoogleSignInWebOff
+        fileName: google_sign_in_web_off.dart

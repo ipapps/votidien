@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same geometry as app/icon/logo.svg, scaled so the dial stays inside the 66 dp safe circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:scaleX="0.64"
+        android:scaleY="0.64">
+        <path
+            android:pathData="M512,145a367,367 0 1,1 0,734a367,367 0 1,1 0,-734z"
+            android:strokeWidth="50"
+            android:strokeColor="#FFFFFF" />
+        <group
+            android:pivotX="512"
+            android:pivotY="512"
+            android:rotation="-45">
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M490,317h44v195h-44z" />
+        </group>
+        <group
+            android:pivotX="512"
+            android:pivotY="512"
+            android:rotation="38">
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M490,190h44v322h-44z" />
+        </group>
+        <path
+            android:fillColor="#ED2939"
+            android:pathData="M468,512a44,44 0 1,0 88,0a44,44 0 1,0 -88,0z" />
+    </group>
+</vector>

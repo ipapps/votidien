@@ -1,0 +1,89 @@
+# A throwaway copy of the backup chain, for tool/backup_check.sh: a database, an
+# empty one to restore into, and an S3 storage with the rights of production.
+# Nothing is kept on disk.
+name: votidien-backup-check
+
+x-database: &database
+  image: postgres:17-alpine
+  environment:
+    POSTGRES_USER: votidien
+    POSTGRES_PASSWORD: votidien
+    POSTGRES_DB: votidien
+  tmpfs:
+    - /var/lib/postgresql/data
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U votidien"]
+    interval: 1s
+    timeout: 3s
+    retries: 30
+
+x-job: &job
+  build: ./backup
+  profiles: [jobs]
+  environment: &job_environment
+    PGHOST: db
+    PGUSER: votidien
+    PGPASSWORD: votidien
+    PGDATABASE: votidien
+    BACKUP_AT: "00:00"
+    BACKUP_BUCKET: sauvegardes
+    BACKUP_RECIPIENT: ${BACKUP_RECIPIENT:-}
+    RCLONE_CONFIG_OFFSITE_TYPE: s3
+    RCLONE_CONFIG_OFFSITE_PROVIDER: Minio
+    RCLONE_CONFIG_OFFSITE_ENDPOINT: http://s3:9000
+    RCLONE_CONFIG_OFFSITE_REGION: us-east-1
+    RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: redacteur
+    RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: redacteur-secret
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  volumes:
+    - work:/work
+    - ./target/backup-check:/keys:ro
+
+services:
+  db: *database
+  restored: *database
+
+  s3:
+    image: cgr.dev/chainguard/minio:latest
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: administrateur
+      MINIO_ROOT_PASSWORD: administrateur-secret
+    # Published for the drill, which runs from outside this stack, like a Mac.
+    ports:
+      - "127.0.0.1:59000:9000"
+    tmpfs:
+      - /data:uid=65532
+
+  # The administrator of the storage, which the VPS never is.
+  admin:
+    image: cgr.dev/chainguard/minio-client:latest
+    profiles: [jobs]
+    user: "0"
+    environment:
+      HOME: /tmp
+      MC_HOST_stock: http://administrateur:administrateur-secret@s3:9000
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./target/backup-check:/keys:ro
+
+  backup: *job
+
+  # The same job with the read key, standing for the Mac of the owner.
+  restore:
+    <<: *job
+    entrypoint: ["/usr/local/bin/restore.sh"]
+    environment:
+      <<: *job_environment
+      PGHOST: restored
+      BACKUP_IDENTITY: /keys/cle.txt
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: lecteur
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: lecteur-secret
+
+volumes:
+  work:

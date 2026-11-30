@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT day, voted_at FROM votes",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "day"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "voted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "voted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "dad13f8afe99fe9058e8cbaa33c9c89e93d7cc64da1e6794ef99b0b014ffc345"
+}

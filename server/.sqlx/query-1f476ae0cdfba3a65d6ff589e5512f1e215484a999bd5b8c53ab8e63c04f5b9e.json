@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT first_round.candidate_id AS \"from_id!\",\n                second_round.candidate_id AS \"to_id!\",\n                count(*) AS \"voters!\"\n         FROM votes first_round\n         JOIN votes second_round USING (voter_key, day)\n         WHERE first_round.day = $1\n           AND first_round.round = 1\n           AND second_round.round = 2\n           AND first_round.candidate_id IS NOT NULL\n           AND second_round.candidate_id IS NOT NULL\n         GROUP BY first_round.candidate_id, second_round.candidate_id\n         ORDER BY 1, 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "from_id!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "candidate_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "to_id!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "candidate_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "voters!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "1f476ae0cdfba3a65d6ff589e5512f1e215484a999bd5b8c53ab8e63c04f5b9e"
+}

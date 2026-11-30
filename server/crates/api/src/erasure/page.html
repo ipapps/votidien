@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Supprimer mon compte Votidien</title>
+<link rel="stylesheet" href="/suppression.css">
+</head>
+<body>
+<header>
+<p class="brand">Votidien</p>
+<h1>Supprimer mon compte</h1>
+</header>
+<main id="erasure" data-client-id="{{GOOGLE_WEB_CLIENT_ID}}">
+<p>Cette page efface votre compte Votidien et tous vos votes, sans passer par l'application.</p>
+
+<h2>Ce qui est effacé</h2>
+<ul>
+<li>L'empreinte calculée à partir de votre compte Google, la seule chose que nous gardons de lui.</li>
+<li>Tous vos votes, avec leur jour, leur heure et leur candidat, et votre vote reconduit.</li>
+</ul>
+<p>Les résultats déjà publiés ne changent pas : ce sont des totaux, sans aucun vote individuel. Nos sauvegardes chiffrées s'effacent seules au bout de 31 jours.</p>
+
+<h2>Comment faire</h2>
+<p>Nous ne gardons ni votre e-mail ni votre nom. Pour retrouver vos votes, connectez-vous avec le compte Google que vous utilisez dans l'application.</p>
+<div id="sign-in"><div id="google"></div></div>
+<div id="confirm" hidden>
+<p>La connexion est faite. L'effacement est définitif.</p>
+<button id="erase" type="button">Effacer mon compte et mes votes</button>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+
+<h2>Autres façons</h2>
+<p>Dans l'application : À propos, puis Effacer mes votes.</p>
+<p>Vous avez voté sur iPhone avec un compte Apple ? Effacez vos votes depuis l'application, au même endroit.</p>
+</main>
+<noscript><p>La connexion avec Google a besoin de JavaScript. Vous pouvez aussi effacer vos votes depuis l'application : À propos, puis Effacer mes votes.</p></noscript>
+<script src="/suppression.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO renewals (voter_key, candidate_id, ends_on) VALUES ($1, $2, $3)\n         ON CONFLICT (voter_key) DO UPDATE SET ends_on = EXCLUDED.ends_on",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bpchar",
+        "Text",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "61b890b06607cbaa71c0f7fbaf8b7dfb1514ff054c2ed33f73dcd5b8c21502cf"
+}

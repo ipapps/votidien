@@ -1,0 +1,6 @@
+# The query macros read and write the SQL dates and times as jiff values,
+# through the wrappers of jiff-sqlx. The names are those of the Postgres driver.
+[macros.type-overrides]
+'TIMESTAMPTZ' = "jiff_sqlx::Timestamp"
+'DATE' = "jiff_sqlx::Date"
+'TIME' = "jiff_sqlx::Time"

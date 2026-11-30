@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n             SELECT 1 FROM votes WHERE voter_key = $1 AND day = $2 AND round = $3\n         ) AS \"voted!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "voted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bpchar",
+        "Date",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6b0846939929fc9f076fa764e3e410b47869bbb88435b754ce380ad0b5999706"
+}

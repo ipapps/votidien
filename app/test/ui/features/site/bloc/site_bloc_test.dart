@@ -1,0 +1,283 @@
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:votidien/domain/models/app_failures.dart';
+import 'package:votidien/domain/models/results.dart';
+import 'package:votidien/domain/models/today.dart';
+import 'package:votidien/ui/features/site/bloc/site_bloc.dart';
+
+import '../../../../helpers/fixtures.dart';
+
+void main() {
+  late MockTodayRepository todayRepository;
+  late MockResultsRepository resultsRepository;
+  late MockCandidateRepository candidateRepository;
+  late StreamController<void> ticks;
+  late DateTime now;
+
+  const live = Live(round: 1, voters: 12);
+  const closure = Closure(day: '2027-01-11', round: 2);
+
+  SiteBloc build() {
+    return SiteBloc(
+      todayRepository: todayRepository,
+      resultsRepository: resultsRepository,
+      candidateRepository: candidateRepository,
+      ticks: ticks.stream,
+      now: () => now,
+      random: ZeroRandom(),
+    );
+  }
+
+  void todayIs(Today value) {
+    when(todayRepository.getToday).thenAnswer((_) async => value);
+  }
+
+  Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+  Future<void> tickAt(DateTime moment) async {
+    now = moment;
+    ticks.add(null);
+    await settle();
+    await settle();
+  }
+
+  Future<SiteBloc> opened() async {
+    final bloc = build()..add(const SiteRefreshed());
+    await settle();
+    await settle();
+    return bloc;
+  }
+
+  setUp(() {
+    todayRepository = MockTodayRepository();
+    resultsRepository = MockResultsRepository();
+    candidateRepository = MockCandidateRepository();
+    ticks = StreamController<void>.broadcast();
+    now = serverNow;
+    when(
+      candidateRepository.getCandidatesById,
+    ).thenAnswer((_) async => candidatesById);
+    when(todayRepository.getLive).thenAnswer((_) async => live);
+    when(
+      resultsRepository.getHistory,
+    ).thenAnswer((_) async => const [closedDay]);
+  });
+
+  tearDown(() => ticks.close());
+
+  blocTest<SiteBloc, SiteState>(
+    'shows the open round, its participation and the last results',
+    setUp: () => todayIs(today(open: openRound(), lastClosure: closure)),
+    build: build,
+    act: (bloc) => bloc.add(const SiteRefreshed()),
+    expect: () => [
+      const SiteLoading(),
+      SiteLoaded(
+        today: today(open: openRound(), lastClosure: closure),
+        deadline: DateTime.utc(2027, 1, 12, 17),
+        live: live,
+        latest: closedDay,
+        candidates: candidatesById,
+        history: const [closedDay],
+      ),
+    ],
+  );
+
+  blocTest<SiteBloc, SiteState>(
+    'the deadline follows the clock of the server, not of the browser',
+    setUp: () {
+      now = serverNow.add(const Duration(minutes: 3));
+      todayIs(today(open: openRound()));
+    },
+    build: build,
+    act: (bloc) => bloc.add(const SiteRefreshed()),
+    verify: (bloc) => expect(
+      (bloc.state as SiteLoaded).deadline,
+      DateTime.utc(2027, 1, 12, 17, 3),
+    ),
+  );
+
+  blocTest<SiteBloc, SiteState>(
+    'reads no participation and no history before anything is open or closed',
+    setUp: () => todayIs(today()),
+    build: build,
+    act: (bloc) => bloc.add(const SiteRefreshed()),
+    expect: () => [
+      const SiteLoading(),
+      SiteLoaded(
+        today: today(),
+        deadline: null,
+        live: null,
+        latest: null,
+        candidates: candidatesById,
+        history: const [],
+      ),
+    ],
+    verify: (_) {
+      verifyNever(todayRepository.getLive);
+      verifyNever(resultsRepository.getHistory);
+    },
+  );
+
+  blocTest<SiteBloc, SiteState>(
+    'says so when today cannot be read',
+    setUp: () => when(
+      todayRepository.getToday,
+    ).thenThrow(const ContentUnavailable()),
+    build: build,
+    act: (bloc) => bloc.add(const SiteRefreshed()),
+    expect: () => const [SiteLoading(), SiteFailure()],
+  );
+
+  blocTest<SiteBloc, SiteState>(
+    'asks for the new site when the format is too new',
+    setUp: () => when(
+      todayRepository.getToday,
+    ).thenThrow(const UpdateRequired()),
+    build: build,
+    act: (bloc) => bloc.add(const SiteRefreshed()),
+    expect: () => const [SiteLoading(), SiteUpdateRequired()],
+  );
+
+  test('a failed refresh keeps the page and tries again later', () async {
+    todayIs(today(open: openRound()));
+    final bloc = await opened();
+    final shown = bloc.state;
+
+    when(todayRepository.getToday).thenThrow(const ContentUnavailable());
+    bloc.add(const SiteRefreshed());
+    await settle();
+    expect(bloc.state, shown);
+
+    todayIs(today(open: openRound()));
+    await tickAt(now.add(const Duration(seconds: 29)));
+    verify(todayRepository.getToday).called(2);
+    await tickAt(now.add(const Duration(seconds: 1)));
+    verify(todayRepository.getToday).called(1);
+    await bloc.close();
+  });
+
+  test('a failure before anything is shown also tries again', () async {
+    when(todayRepository.getToday).thenThrow(const ContentUnavailable());
+    final bloc = build()..add(const SiteRefreshed());
+    await settle();
+    expect(bloc.state, const SiteFailure());
+
+    todayIs(today());
+    await tickAt(now.add(const Duration(seconds: 30)));
+    expect(bloc.state, isA<SiteLoaded>());
+    await bloc.close();
+  });
+
+  test('a tick before the first reading does nothing', () async {
+    todayIs(today());
+    final bloc = build();
+    await tickAt(now.add(const Duration(hours: 1)));
+    verifyNever(todayRepository.getToday);
+    await bloc.close();
+  });
+
+  test('refreshes after 30 seconds, not before', () async {
+    todayIs(today(open: openRound()));
+    final bloc = await opened();
+    clearInteractions(todayRepository);
+
+    await tickAt(serverNow.add(const Duration(seconds: 29)));
+    verifyNever(todayRepository.getToday);
+    await tickAt(serverNow.add(const Duration(seconds: 30)));
+    verify(todayRepository.getToday).called(1);
+    verify(todayRepository.getLive).called(1);
+    await bloc.close();
+  });
+
+  test('a close deadline moves the refresh just after it', () async {
+    final closes = serverNow.add(const Duration(seconds: 20));
+    todayIs(today(open: openRound(closes: closes)));
+    final bloc = await opened();
+    clearInteractions(todayRepository);
+
+    await tickAt(closes.add(const Duration(seconds: 7)));
+    verifyNever(todayRepository.getToday);
+    await tickAt(closes.add(const Duration(seconds: 8)));
+    verify(todayRepository.getToday).called(1);
+    await bloc.close();
+  });
+
+  test('a passed deadline looks again every 5 seconds', () async {
+    final closed = serverNow.subtract(const Duration(seconds: 1));
+    todayIs(today(open: openRound(closes: closed)));
+    final bloc = await opened();
+    clearInteractions(todayRepository);
+
+    await tickAt(serverNow.add(const Duration(seconds: 4)));
+    verifyNever(todayRepository.getToday);
+    await tickAt(serverNow.add(const Duration(seconds: 5)));
+    verify(todayRepository.getToday).called(1);
+    await bloc.close();
+  });
+
+  test('the history is only read when a round has closed', () async {
+    todayIs(today(lastClosure: closure));
+    final bloc = await opened();
+    bloc.add(const SiteRefreshed());
+    await settle();
+    await settle();
+    verify(resultsRepository.getHistory).called(1);
+
+    todayIs(today(lastClosure: const Closure(day: '2027-01-12', round: 1)));
+    when(
+      resultsRepository.getHistory,
+    ).thenAnswer((_) async => const [closedDay, dayWithFirstRound]);
+    bloc.add(const SiteRefreshed());
+    await settle();
+    await settle();
+    verify(resultsRepository.getHistory).called(1);
+    expect((bloc.state as SiteLoaded).latest, dayWithFirstRound);
+    expect((bloc.state as SiteLoaded).history, const [
+      closedDay,
+      dayWithFirstRound,
+    ]);
+    await bloc.close();
+  });
+
+  test('a history older than today is read again soon', () async {
+    todayIs(today(lastClosure: closure));
+    final bloc = await opened();
+
+    // The cached history does not hold the new round yet.
+    todayIs(today(lastClosure: const Closure(day: '2027-01-12', round: 1)));
+    bloc.add(const SiteRefreshed());
+    await settle();
+    await settle();
+    expect((bloc.state as SiteLoaded).latest, closedDay);
+
+    when(
+      resultsRepository.getHistory,
+    ).thenAnswer((_) async => const [closedDay, dayWithFirstRound]);
+    await tickAt(now.add(const Duration(seconds: 5)));
+    expect((bloc.state as SiteLoaded).latest, dayWithFirstRound);
+    await bloc.close();
+  });
+
+  test('a day that holds the closure without its round waits too', () async {
+    const empty = DayResult(day: '2027-01-11', winnerId: null, rounds: []);
+    when(resultsRepository.getHistory).thenAnswer((_) async => const [empty]);
+    todayIs(today(lastClosure: closure));
+    final bloc = await opened();
+    clearInteractions(resultsRepository);
+
+    await tickAt(now.add(const Duration(seconds: 5)));
+    verify(resultsRepository.getHistory).called(1);
+    await bloc.close();
+  });
+
+  test('closing the page stops the ticks', () async {
+    todayIs(today());
+    final bloc = build();
+    await bloc.close();
+    expect(ticks.hasListener, isFalse);
+  });
+}

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android keeps only the shape of a status bar icon, so this one has no background and heavier
+     strokes than app/icon/logo.svg. An adaptive icon must never be used here. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path
+        android:pathData="M512,112a400,400 0 1,1 0,800a400,400 0 1,1 0,-800z"
+        android:strokeWidth="96"
+        android:strokeColor="#FFFFFF" />
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:rotation="-45">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M470,290h84v222h-84z" />
+    </group>
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:rotation="38">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M470,190h84v322h-84z" />
+    </group>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M470,512a42,42 0 1,0 84,0a42,42 0 1,0 -84,0z" />
+</vector>

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO backup_runs (day, finished_at, bytes) VALUES ($1, $2, 5000000)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "10f03fe89779283700e02d6e3530089c3b0133d2d4128e77c25e3dba02f24c89"
+}

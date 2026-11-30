@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO candidate_photos (candidate_id, image) VALUES ($1, $2)\n         ON CONFLICT (candidate_id) DO UPDATE SET image = EXCLUDED.image",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ae3fc47d21c3be18c12e515f824c7132b71582d8e93cedf7620780272ab02f8b"
+}

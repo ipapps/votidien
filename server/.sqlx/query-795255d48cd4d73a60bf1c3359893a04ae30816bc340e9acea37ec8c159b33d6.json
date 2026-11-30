@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO votes (voter_key, day, round, candidate_id, voted_at, origin)\n         SELECT r.voter_key, $1, $2, r.candidate_id, $3, 'renewed'\n         FROM renewals r\n         LEFT JOIN candidates c ON c.id = r.candidate_id\n         WHERE r.ends_on >= $1\n           AND (r.candidate_id IS NULL\n                OR (c.active AND ($4::text[] IS NULL OR r.candidate_id = ANY($4))))\n         ON CONFLICT (voter_key, day, round) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Int2",
+        "Timestamptz",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "795255d48cd4d73a60bf1c3359893a04ae30816bc340e9acea37ec8c159b33d6"
+}

@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT candidate_id,\n                count(*) FILTER (WHERE origin = 'direct') AS \"direct!\",\n                count(*) FILTER (WHERE origin = 'renewed') AS \"renewed!\"\n         FROM votes WHERE day = $1 AND round = $2\n         GROUP BY candidate_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "candidate_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "candidate_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "direct!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "renewed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "4fd1cb314286f76e2ecd19d3af2035d8ccd45651c0a9b8761a649c6055660bb4"
+}

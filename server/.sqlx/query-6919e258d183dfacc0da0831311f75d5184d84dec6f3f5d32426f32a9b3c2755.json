@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ends_on FROM renewals WHERE voter_key = $1 AND ends_on >= $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ends_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "renewals",
+            "name": "ends_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bpchar",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6919e258d183dfacc0da0831311f75d5184d84dec6f3f5d32426f32a9b3c2755"
+}

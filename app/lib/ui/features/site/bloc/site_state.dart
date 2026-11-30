@@ -1,0 +1,55 @@
+part of 'site_bloc.dart';
+
+sealed class SiteState extends Equatable {
+  const SiteState();
+
+  @override
+  List<Object?> get props => [];
+}
+
+final class SiteLoading extends SiteState {
+  const SiteLoading();
+}
+
+final class SiteFailure extends SiteState {
+  const SiteFailure();
+}
+
+/// The files changed shape: the page has to load the new site.
+final class SiteUpdateRequired extends SiteState {
+  const SiteUpdateRequired();
+}
+
+final class SiteLoaded extends SiteState {
+  const SiteLoaded({
+    required this.today,
+    required this.deadline,
+    required this.live,
+    required this.latest,
+    required this.candidates,
+    required this.history,
+  });
+
+  final Today today;
+
+  /// When the open round closes, in the clock of this browser.
+  final DateTime? deadline;
+  final Live? live;
+
+  /// The day of the last closure.
+  final DayResult? latest;
+  final Map<String, Candidate> candidates;
+
+  /// The closed days, oldest first, for the replay of the first round.
+  final List<DayResult> history;
+
+  @override
+  List<Object?> get props => [
+    today,
+    deadline,
+    live,
+    latest,
+    candidates,
+    history,
+  ];
+}

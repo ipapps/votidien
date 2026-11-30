@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT sex, party, program_url FROM candidates",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sex",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "candidates",
+            "name": "sex"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "party",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "candidates",
+            "name": "party"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "program_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "candidates",
+            "name": "program_url"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e34efcf989c246bf174628df0f7b416e397c8e7ba8e8e64e370b382a2c71f0f1"
+}

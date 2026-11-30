@@ -1,0 +1,38 @@
+Votidien
+Copyright (C) 2026 I.P.APPS
+
+Le code de ce dépôt est publié sous la GNU Affero General Public License,
+version 3 uniquement (AGPL-3.0-only). Le texte complet est dans LICENSE.
+
+Quiconque fait tourner une version modifiée de ce code, y compris comme
+service en ligne, doit en publier le code source sous la même licence.
+
+
+LE NOM ET LE LOGO
+
+Le nom « Votidien » et le logo de Votidien, le cadran dont les aiguilles
+forment une coche, ne sont pas couverts par la licence. Conformément à
+l'article 7 e) de l'AGPL-3.0, aucun droit n'est accordé sur eux : ils restent
+à I.P.APPS et ne peuvent pas être repris, ni pour une version modifiée de
+l'application ou du serveur, ni pour un autre service. Une copie de ce code
+doit porter un autre nom et un autre logo.
+
+Le logo se trouve notamment dans app/icon/, app/ios/Runner/AppIcon.icon/,
+app/ios/Runner/Assets.xcassets/, app/android/app/src/main/res/mipmap-*/,
+app/web/favicon.png et app/web/icons/.
+
+
+CE QUE LA LICENCE NE COUVRE PAS NON PLUS
+
+- Les polices Anton et Archivo (app/assets/fonts/) sont sous SIL Open Font
+  License 1.1. Leurs textes de licence sont à côté des fichiers.
+- Les badges « Télécharger dans l'App Store » et « Disponible sur Google
+  Play » (server/vitrine/badges/) sont des marques d'Apple et de Google,
+  utilisées selon leurs règles.
+- Le logo « G » de Google (app/assets/logos/google_g.png) est une marque de
+  Google, utilisée pour le bouton de connexion selon ses règles.
+- Le certificat racine App Attest (server/crates/api/certs/) est publié par
+  Apple.
+- Les visages des candidats fictifs (server/tool/local_images/photos/) sont
+  dessinés dans le style Lorelei de Lisa Wischofsky, tiré de DiceBear, sous
+  licence CC0.

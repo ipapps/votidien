@@ -1,0 +1,57 @@
+# The website and the written pages of the public domain. The Caddyfile of the
+# VPS imports it, and so does the local preview of the website, so that the
+# trial proves the real policies.
+# No `log` directive on purpose: access logs would record IP addresses.
+
+(site) {
+	# The link that the app shares: a phone goes to its store, anything else
+	# to the website. Safari on an iPad says it is a Mac, and lands on the
+	# website, which has both badges. Never kept in a cache: Cloudflare would
+	# give the first answer to everybody.
+	@apple header_regexp User-Agent (iPhone|iPad|iPod)
+	@android header User-Agent *Android*
+	handle /app {
+		header Cache-Control "no-store"
+		redir @apple https://apps.apple.com/app/id6830698200 302
+		redir @android https://play.google.com/store/apps/details?id=dev.ipapps.votidien 302
+		# Not `redir / 302`: Caddy would read « / » as a path matcher.
+		redir * / 302
+	}
+
+	# The privacy policy and its stylesheet, written by hand in server/site.
+	@pages path /confidentialite /site.css
+	handle @pages {
+		root * /srv/site
+		header Cache-Control "public, max-age=300"
+		header Content-Security-Policy "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		header Referrer-Policy "no-referrer"
+		header X-Content-Type-Options "nosniff"
+		try_files {path}.html {path}
+		file_server
+	}
+
+	# The live view, the app built for the web with Flutter into
+	# server/web/direct. CanvasKit is WebAssembly, and the Flutter engine adds
+	# two style sheets of its own. Scripts, files and images only come from
+	# this origin, and only the showcase may show it in a frame.
+	@direct path /direct /direct/*
+	handle @direct {
+		root * /srv/web
+		header Cache-Control "public, max-age=300"
+		header Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
+		header Referrer-Policy "no-referrer"
+		header X-Content-Type-Options "nosniff"
+		file_server
+	}
+
+	# The showcase, built on the Mac into server/web with its media. No inline
+	# script or style. It shows the live view in a frame and takes its fonts.
+	handle {
+		root * /srv/web
+		header Cache-Control "public, max-age=300"
+		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		header Referrer-Policy "no-referrer"
+		header X-Content-Type-Options "nosniff"
+		file_server
+	}
+}

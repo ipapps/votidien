@@ -1,0 +1,14 @@
+# The findings that gitleaks reports in this repository with its default rules,
+# and why none of them is a secret.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Not secrets"
+paths = [
+  # Signs fake Google and Apple tokens in the tests of the server, and
+  # protects nothing.
+  '''server/crates/api/src/test_rsa_key\.pem''',
+  # The public checksums of the CocoaPods dependencies.
+  '''app/ios/Podfile\.lock''',
+]

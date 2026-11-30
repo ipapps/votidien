@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT first_id, second_id FROM finalists",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "first_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "finalists",
+            "name": "first_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "second_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "finalists",
+            "name": "second_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "bcc7a7c3dd02ec14be7d6784f89d895023d51b62fdfeffc763ceb196d29b55cb"
+}

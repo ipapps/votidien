@@ -1,0 +1,11 @@
+# Read by every cargo mutants run, the gate tool/mutation.sh as well as a
+# quick check of one file, so both reach the same verdict.
+
+# The workspace denies warnings. Without this, a mutant that only leaves an
+# unused variable or import fails to build, counts as unviable and is never
+# tested. Capping lints lets it build so the tests judge it. Set here rather
+# than in tool/mutation.sh so that no run can forget it.
+cap_lints = true
+
+# Mutants that cannot change behaviour are listed here, each with its reason.
+exclude_re = []

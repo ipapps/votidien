@@ -1,0 +1,7 @@
+/target
+/mutants.out*
+.env
+# The Cloudflare origin certificate and its private key, on the VPS only.
+/origin
+# The website, built on the Mac and copied to the VPS.
+/web
