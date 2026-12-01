@@ -24,6 +24,7 @@ Votidien demande à chacun une opinion politique, chaque jour. Son code est publ
 
 - **`app/`** : l'application Flutter, pour iOS et Android, et sa version web, le direct du site.
 - **`server/`** : le serveur en Rust (API, clôtures, publication des résultats), avec PostgreSQL, Caddy et les migrations.
+- **[`CHANGELOG.md`](CHANGELOG.md)** : ce que change chaque version. Chacune a son tag, de `v0.3.0` aux suivantes.
 
 ## Essayer sur sa machine
 
