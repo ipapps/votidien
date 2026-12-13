@@ -143,6 +143,10 @@ class MyDay extends Equatable {
   /// here: the second round always keeps its button.
   bool isDone(int round) => hasVoted(round) || (renewing && round == 1);
 
+  /// Whether the live count of voters may already hold this one: it counts a
+  /// renewal from the opening. In the duel only the server knows.
+  bool mayBeCounted(int round) => hasVoted(round) || renewing;
+
   @override
   List<Object?> get props => [
     votedRound1,

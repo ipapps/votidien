@@ -57,10 +57,10 @@ void main() {
     ).thenAnswer((_) async {});
     await pumpPage(tester);
 
-    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.byType(Switch), findsNothing);
     await tester.tap(find.text(alix.party));
     await tester.pump();
-    await tester.tap(find.text('Valider mon vote'));
+    await tester.tap(find.text('Voter'));
     await tester.pump();
     await tester.pump();
 

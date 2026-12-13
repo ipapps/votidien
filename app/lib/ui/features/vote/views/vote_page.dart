@@ -18,6 +18,7 @@ import 'package:votidien/ui/core/web_closed_view.dart';
 import 'package:votidien/ui/features/vote/bloc/vote_bloc.dart';
 import 'package:votidien/ui/features/vote/views/ballot.dart';
 import 'package:votidien/ui/features/vote/views/candidate_list.dart';
+import 'package:votidien/ui/features/vote/views/renewal_choice.dart';
 import 'package:votidien/ui/features/vote/views/voted_view.dart';
 
 class VotePage extends StatelessWidget {
@@ -161,13 +162,8 @@ class _Ballot extends StatelessWidget {
               child: Column(
                 children: [
                   if (offersRenewal)
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        'Reconduire ce vote pendant 7 jours',
-                        style: bodyStyle(15, color: baroBlue),
-                      ),
-                      value: ballot.renew,
+                    RenewalChoice(
+                      renew: ballot.renew,
                       onChanged: ballot.submitting
                           ? null
                           : (renew) =>
@@ -182,7 +178,11 @@ class _Ballot extends StatelessWidget {
                       ),
                     ),
                   BaroButton(
-                    label: 'Valider mon vote',
+                    label: 'Voter',
+                    caption: offersRenewal && ballot.renew
+                        ? 'vote reconduit sur 7 jours'
+                        : null,
+                    live: true,
                     onPressed: ballot.choice == null || ballot.submitting
                         ? null
                         : () => bloc.add(const VoteSubmitted()),

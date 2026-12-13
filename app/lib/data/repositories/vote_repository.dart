@@ -30,6 +30,10 @@ abstract interface class BallotRepository {
 
   /// The last choice made here for this round, whatever its day.
   Future<BallotChoice?> getLastChoice({required int round});
+
+  /// Whether the switch of the ballot starts on: yes, until someone turns it
+  /// off here.
+  Future<bool> wantsRenewal();
 }
 
 /// What a refused vote means for the ballot.
@@ -43,6 +47,9 @@ Exception voteFailureOf(VoteApiException error) {
 }
 
 String _choiceKey(int round) => 'choice_round_$round';
+
+/// Written when someone turns the renewal off, gone when they turn it on.
+const _refusalKey = 'renewal_refused';
 
 class VoteRepository implements BallotRepository {
   VoteRepository({
@@ -120,6 +127,23 @@ class VoteRepository implements BallotRepository {
         BlankChoice() => {'day': day, 'blank': true},
       }),
     );
+    await _keepRefusal(refused: !renew);
+  }
+
+  Future<void> _keepRefusal({required bool refused}) {
+    return refused
+        ? _store.write(_refusalKey, 'true')
+        : _store.delete(_refusalKey);
+  }
+
+  /// Unreadable, a refusal may be there: the switch then starts off.
+  @override
+  Future<bool> wantsRenewal() async {
+    try {
+      return await _store.read(_refusalKey) == null;
+    } on Exception {
+      return false;
+    }
   }
 
   /// Each round keeps a single value, overwritten at every vote: no journey
@@ -169,6 +193,7 @@ class VoteRepository implements BallotRepository {
     } on Exception {
       throw const VoteUnavailable();
     }
+    await _keepRefusal(refused: true);
   }
 
   /// Erases the votes on the server, then everything on this phone.
@@ -185,5 +210,6 @@ class VoteRepository implements BallotRepository {
     await _session.clearSession();
     await _store.delete(_choiceKey(1));
     await _store.delete(_choiceKey(2));
+    await _store.delete(_refusalKey);
   }
 }

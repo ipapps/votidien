@@ -105,7 +105,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final open = today.openRound != null;
       final latest = await _latestResult(today.lastClosure);
       final round = today.openRound?.round;
-      final votedBefore = _hasVoted(round);
+      final countedBefore =
+          round != null && (_myDay?.mayBeCounted(round) ?? false);
       final shownBefore = switch (state) {
         HomeLoaded(:final live?) when live.round == round => live.voters,
         _ => null,
@@ -115,7 +116,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final live = _countOwnVote(
         fetched,
         today.day,
-        votedBefore: votedBefore,
+        countedBefore: countedBefore,
         votedNow: _hasVoted(round),
         shownBefore: shownBefore,
       );

@@ -52,4 +52,16 @@ void main() {
     expect(myDay.hasVoted(1), isTrue);
     expect(myDay.hasVoted(2), isFalse);
   });
+
+  test('the live count may already hold a voter, or their renewal', () {
+    const voted = MyDay(votedRound1: true, votedRound2: false, renewing: false);
+    const renewing = MyDay(
+      votedRound1: false,
+      votedRound2: false,
+      renewing: true,
+    );
+
+    expect([voted.mayBeCounted(1), voted.mayBeCounted(2)], [true, false]);
+    expect([renewing.mayBeCounted(1), renewing.mayBeCounted(2)], [true, true]);
+  });
 }

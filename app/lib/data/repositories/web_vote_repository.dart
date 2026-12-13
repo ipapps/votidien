@@ -88,4 +88,8 @@ class WebVoteRepository implements BallotRepository {
   Future<BallotChoice?> getLastChoice({required int round}) async {
     return _choices[round]?.$2;
   }
+
+  /// The website renews nothing.
+  @override
+  Future<bool> wantsRenewal() async => false;
 }

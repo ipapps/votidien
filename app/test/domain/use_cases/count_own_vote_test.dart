@@ -11,15 +11,33 @@ void main() {
     final count = CountOwnVote();
 
     expect(
-      count(live(12), day, votedBefore: false, votedNow: true, shownBefore: 12),
+      count(
+        live(12),
+        day,
+        countedBefore: false,
+        votedNow: true,
+        shownBefore: 12,
+      ),
       live(13),
     );
     expect(
-      count(live(12), day, votedBefore: true, votedNow: true, shownBefore: 13),
+      count(
+        live(12),
+        day,
+        countedBefore: true,
+        votedNow: true,
+        shownBefore: 13,
+      ),
       live(13),
     );
     expect(
-      count(live(15), day, votedBefore: true, votedNow: true, shownBefore: 13),
+      count(
+        live(15),
+        day,
+        countedBefore: true,
+        votedNow: true,
+        shownBefore: 13,
+      ),
       live(15),
     );
   });
@@ -31,7 +49,7 @@ void main() {
       count(
         live(12),
         day,
-        votedBefore: false,
+        countedBefore: false,
         votedNow: true,
         shownBefore: null,
       ),
@@ -44,7 +62,7 @@ void main() {
       ..call(
         live(12),
         day,
-        votedBefore: false,
+        countedBefore: false,
         votedNow: true,
         shownBefore: 12,
       );
@@ -53,7 +71,7 @@ void main() {
       count(
         live(0, round: 2),
         day,
-        votedBefore: false,
+        countedBefore: false,
         votedNow: false,
         shownBefore: null,
       ),
@@ -63,7 +81,7 @@ void main() {
       count(
         live(0),
         '2027-01-13',
-        votedBefore: false,
+        countedBefore: false,
         votedNow: false,
         shownBefore: null,
       ),
@@ -75,7 +93,13 @@ void main() {
     final count = CountOwnVote();
 
     expect(
-      count(null, day, votedBefore: false, votedNow: false, shownBefore: null),
+      count(
+        null,
+        day,
+        countedBefore: false,
+        votedNow: false,
+        shownBefore: null,
+      ),
       isNull,
     );
   });

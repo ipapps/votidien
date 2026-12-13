@@ -85,6 +85,7 @@ void main() {
       candidateRepository.getCandidates,
     ).thenAnswer((_) async => [alix, withdrawn]);
     when(voteRepository.getMyDay).thenAnswer((_) async => null);
+    when(voteRepository.wantsRenewal).thenAnswer((_) async => true);
     when(
       () => voteRepository.getLastChoice(round: 1),
     ).thenAnswer((_) async => null);
@@ -95,7 +96,7 @@ void main() {
       'lists the active candidates',
       build: build,
       act: (bloc) => bloc.add(const VoteStarted()),
-      expect: () => [const VoteLoading(), ballot()],
+      expect: () => [const VoteLoading(), ballot(renew: true)],
     );
 
     blocTest<VoteBloc, VoteState>(
@@ -131,14 +132,27 @@ void main() {
     );
 
     blocTest<VoteBloc, VoteState>(
-      'a current renewal starts switched on',
-      setUp: () => when(voteRepository.getMyDay).thenAnswer(
-        (_) async => const MyDay(
-          votedRound1: false,
-          votedRound2: false,
-          renewing: true,
-        ),
-      ),
+      'the renewal starts off once someone turned it off',
+      setUp: () => when(
+        voteRepository.wantsRenewal,
+      ).thenAnswer((_) async => false),
+      build: build,
+      act: (bloc) => bloc.add(const VoteStarted()),
+      verify: (bloc) => expect((bloc.state as VoteBallot).renew, isFalse),
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'a current renewal starts switched on, whatever this phone remembers',
+      setUp: () {
+        when(voteRepository.wantsRenewal).thenAnswer((_) async => false);
+        when(voteRepository.getMyDay).thenAnswer(
+          (_) async => const MyDay(
+            votedRound1: false,
+            votedRound2: false,
+            renewing: true,
+          ),
+        );
+      },
       build: build,
       act: (bloc) => bloc.add(const VoteStarted()),
       verify: (bloc) => expect((bloc.state as VoteBallot).renew, isTrue),
@@ -255,7 +269,7 @@ void main() {
       act: (bloc) => bloc.add(const VoteStarted()),
       expect: () => [
         const VoteLoading(),
-        ballot(lastChoice: const CandidateChoice('alix')),
+        ballot(lastChoice: const CandidateChoice('alix'), renew: true),
       ],
       verify: (bloc) {
         final state = bloc.state as VoteBallot;
@@ -271,7 +285,7 @@ void main() {
       act: (bloc) => bloc.add(const VoteStarted()),
       expect: () => [
         const VoteLoading(),
-        ballot(lastChoice: const BlankChoice()),
+        ballot(lastChoice: const BlankChoice(), renew: true),
       ],
       verify: (bloc) => expect((bloc.state as VoteBallot).lastCandidate, null),
     );
@@ -281,14 +295,14 @@ void main() {
       setUp: () => lastIs(const CandidateChoice('zoe')),
       build: build,
       act: (bloc) => bloc.add(const VoteStarted()),
-      expect: () => [const VoteLoading(), ballot()],
+      expect: () => [const VoteLoading(), ballot(renew: true)],
     );
 
     blocTest<VoteBloc, VoteState>(
       'nothing remembered offers nothing',
       build: build,
       act: (bloc) => bloc.add(const VoteStarted()),
-      expect: () => [const VoteLoading(), ballot()],
+      expect: () => [const VoteLoading(), ballot(renew: true)],
     );
 
     blocTest<VoteBloc, VoteState>(
@@ -299,7 +313,7 @@ void main() {
       },
       build: build,
       act: (bloc) => bloc.add(const VoteStarted()),
-      expect: () => [const VoteLoading(), ballot()],
+      expect: () => [const VoteLoading(), ballot(renew: true)],
       verify: (_) => verifyNever(
         () => voteRepository.getLastChoice(round: any(named: 'round')),
       ),
@@ -616,7 +630,7 @@ void main() {
     );
 
     blocTest<VoteBloc, VoteState>(
-      'a renewal the signed-out box could not show goes on',
+      'a renewal turned off before the sign-in stops, even a current one',
       setUp: () {
         when(voteRepository.getMyDay).thenAnswer(
           (_) async => const MyDay(
@@ -630,7 +644,7 @@ void main() {
             day: '2027-01-12',
             round: 1,
             choice: const CandidateChoice('alix'),
-            renew: true,
+            renew: false,
           ),
         ).thenAnswer((_) async {});
       },
@@ -638,10 +652,10 @@ void main() {
       seed: () => ballot(pickedId: 'alix', signInNeeded: true),
       act: (bloc) => bloc.add(const VoteSignInFinished(signedIn: true)),
       expect: () => [
-        ballot(pickedId: 'alix', renew: true, submitting: true),
+        ballot(pickedId: 'alix', submitting: true),
         const VoteDone(
           closesAt: '18:00',
-          renewing: true,
+          renewing: false,
           offersReminders: true,
           ballotName: 'Alix Moreau',
         ),
@@ -670,17 +684,6 @@ void main() {
           ballotName: 'Alix Moreau',
         ),
       ],
-    );
-
-    blocTest<VoteBloc, VoteState>(
-      'nothing is sent while the renewal cannot be read',
-      setUp: () => when(
-        voteRepository.getMyDay,
-      ).thenThrow(const VoteUnavailable()),
-      build: build,
-      seed: () => ballot(pickedId: 'alix', signInNeeded: true),
-      act: (bloc) => bloc.add(const VoteSignInFinished(signedIn: true)),
-      expect: () => const [VoteFailure()],
     );
 
     blocTest<VoteBloc, VoteState>(

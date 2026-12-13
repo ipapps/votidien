@@ -86,7 +86,7 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
           lastChoice: myDay == null || open.round != 1
               ? null
               : await _lastChoiceOn(ballot),
-          renew: _renews && (myDay?.renewing ?? false),
+          renew: await _startsRenewing(myDay),
         ),
       );
     } on WebVoteClosed {
@@ -96,7 +96,12 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
     }
   }
 
-  bool get _renews => _reminderRepository != null;
+  /// The switch starts on, unless the last vote left it off. A renewal that
+  /// runs always shows. Nothing is renewed on the website.
+  Future<bool> _startsRenewing(MyDay? myDay) async {
+    if (_reminderRepository == null) return false;
+    return (myDay?.renewing ?? false) || await _voteRepository.wantsRenewal();
+  }
 
   /// The last vote of this phone, never for a candidate off the ballot: a
   /// withdrawn one simply leaves the top of the list.
@@ -176,27 +181,10 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
     if (state case final VoteBallot ballot) {
       final waiting = ballot.copyWith(signInNeeded: false);
       if (event.signedIn) {
-        await _sendAfterSignIn(waiting, emit);
+        await _send(waiting, emit);
       } else {
         emit(waiting);
       }
-    }
-  }
-
-  /// Without a session the box could not show a running renewal. Nobody
-  /// unticked it, so this vote must not stop it. A vote of the website leaves
-  /// it alone anyway.
-  Future<void> _sendAfterSignIn(
-    VoteBallot ballot,
-    Emitter<VoteState> emit,
-  ) async {
-    if (!_renews) return _send(ballot, emit);
-    try {
-      final myDay = await _voteRepository.getMyDay();
-      final renew = ballot.renew || (myDay?.renewing ?? false);
-      await _send(ballot.copyWith(renew: renew), emit);
-    } on VoteUnavailable {
-      emit(const VoteFailure());
     }
   }
 

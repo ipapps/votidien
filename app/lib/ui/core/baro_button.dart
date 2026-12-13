@@ -27,6 +27,7 @@ class BaroButton extends StatelessWidget {
     this.live = false,
     this.brand,
     this.logo,
+    this.caption,
     super.key,
   });
 
@@ -42,8 +43,24 @@ class BaroButton extends StatelessWidget {
   final BrandColors? brand;
   final Widget? logo;
 
+  /// A second line under the label, in small.
+  final String? caption;
+
   Widget get _content {
-    final text = Text(label);
+    final text = switch (caption) {
+      // The button keeps its height: large letters shrink to fit.
+      final caption? => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label),
+            Text(caption, style: bodyStyle(13)),
+          ],
+        ),
+      ),
+      null => Text(label),
+    };
     return switch (logo) {
       final logo? => Row(
         mainAxisSize: MainAxisSize.min,

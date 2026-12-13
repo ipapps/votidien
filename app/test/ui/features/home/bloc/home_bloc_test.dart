@@ -490,6 +490,24 @@ void main() {
       await bloc.close();
     });
 
+    test('a renewal was counted before its owner votes', () async {
+      when(voteRepository.getMyDay).thenAnswer(
+        (_) async => const MyDay(
+          votedRound1: false,
+          votedRound2: false,
+          renewing: true,
+        ),
+      );
+      final bloc = build();
+      await refresh(bloc);
+
+      when(voteRepository.getMyDay).thenAnswer((_) async => voted);
+      await refresh(bloc);
+
+      expect(votersOf(bloc), 12);
+      await bloc.close();
+    });
+
     test('a vote found at the opening is already counted', () async {
       when(voteRepository.getMyDay).thenAnswer((_) async => voted);
       final bloc = build();

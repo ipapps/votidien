@@ -66,6 +66,7 @@ void main() {
       deadline: DateTime.now().add(const Duration(hours: 3)),
       candidates: candidates,
       pickedId: 'long',
+      renew: true,
     );
   }
 

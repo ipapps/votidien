@@ -35,6 +35,7 @@ void main() {
     bool submitting = false,
     bool problem = false,
     bool withDeadline = true,
+    bool renew = false,
   }) {
     return VoteBallot(
       day: '2027-01-12',
@@ -49,6 +50,7 @@ void main() {
       blankPicked: blankPicked,
       submitting: submitting,
       problem: problem,
+      renew: renew,
     );
   }
 
@@ -432,7 +434,7 @@ void main() {
     testWidgets('a picked blank vote can be sent', (tester) async {
       await pumpView(tester, ballot(blankPicked: true));
 
-      await tester.tap(find.text('Valider mon vote'));
+      await tester.tap(find.text('Voter'));
 
       verify(() => bloc.add(const VoteSubmitted())).called(1);
     });
@@ -463,7 +465,7 @@ void main() {
     testWidgets('validating needs a choice', (tester) async {
       await pumpView(tester, ballot());
 
-      await tester.tap(find.text('Valider mon vote'));
+      await tester.tap(find.text('Voter'));
 
       verifyNever(() => bloc.add(const VoteSubmitted()));
     });
@@ -471,7 +473,7 @@ void main() {
     testWidgets('validating sends the vote', (tester) async {
       await pumpView(tester, ballot(pickedId: 'alix'));
 
-      await tester.tap(find.text('Valider mon vote'));
+      await tester.tap(find.text('Voter'));
 
       verify(() => bloc.add(const VoteSubmitted())).called(1);
     });
@@ -479,7 +481,7 @@ void main() {
     testWidgets('nothing can be sent twice', (tester) async {
       await pumpView(tester, ballot(pickedId: 'alix', submitting: true));
 
-      await tester.tap(find.text('Valider mon vote'));
+      await tester.tap(find.text('Voter'));
 
       verifyNever(() => bloc.add(const VoteSubmitted()));
     });
@@ -492,10 +494,63 @@ void main() {
       verify(() => bloc.add(const VoteRenewalChanged(renew: true))).called(1);
     });
 
+    testWidgets('its name turns the renewal off too', (tester) async {
+      await pumpView(tester, ballot(renew: true));
+
+      await tester.tap(find.text('Reconduire pendant 7 jours'));
+
+      verify(() => bloc.add(const VoteRenewalChanged(renew: false))).called(1);
+    });
+
+    testWidgets('the button says when the vote is renewed', (tester) async {
+      await pumpView(tester, ballot(pickedId: 'alix', renew: true));
+      expect(find.text('vote reconduit sur 7 jours'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await pumpView(tester, ballot(pickedId: 'alix'));
+      expect(find.text('vote reconduit sur 7 jours'), findsNothing);
+      expect(find.text('Voter'), findsOneWidget);
+    });
+
+    testWidgets('a screen reader hears what the switch does, once', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpView(tester, ballot(renew: true));
+
+      expect(
+        tester.getSemantics(find.byType(Switch)),
+        isSemantics(
+          label: 'Reconduire pendant 7 jours',
+          hasToggledState: true,
+          isToggled: true,
+        ),
+      );
+      expect(
+        find.bySemanticsLabel('Reconduire pendant 7 jours'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('the "i" explains the renewal', (tester) async {
+      await pumpView(tester, ballot(renew: true));
+
+      await tester.tap(find.byTooltip('Comment marche la reconduction'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vote reconduit'), findsOneWidget);
+      expect(find.textContaining('changer de vote chaque jour'), findsOne);
+
+      await tester.tap(find.text("J'ai compris"));
+      await tester.pumpAndSettle();
+      expect(find.text('Vote reconduit'), findsNothing);
+    });
+
     testWidgets('the renewal is frozen while the vote is sent', (tester) async {
       await pumpView(tester, ballot(pickedId: 'alix', submitting: true));
 
       await tester.tap(find.byType(Switch));
+      await tester.tap(find.text('Reconduire pendant 7 jours'));
 
       verifyNever(() => bloc.add(const VoteRenewalChanged(renew: true)));
     });

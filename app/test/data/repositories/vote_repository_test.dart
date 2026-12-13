@@ -104,8 +104,9 @@ void main() {
         renew: false,
       );
 
-      final [key, value] = verify(() => store.write(captureAny(), captureAny()))
-          .captured;
+      final [key, value, ...] = verify(
+        () => store.write(captureAny(), captureAny()),
+      ).captured;
       expect(key, 'choice_round_1');
       expect(jsonDecode(value as String), {'day': '2027-01-12', 'blank': true});
     });
@@ -272,6 +273,71 @@ void main() {
     });
   });
 
+  group('the switch of the renewal', () {
+    void serverAccepts() {
+      when(
+        () => client.vote(
+          token: 'session',
+          round: 1,
+          candidateId: 'alix',
+          renew: any(named: 'renew'),
+        ),
+      ).thenAnswer((_) async {});
+    }
+
+    Future<void> vote({required bool renew}) {
+      return repository.vote(
+        day: '2027-01-12',
+        round: 1,
+        choice: const CandidateChoice('alix'),
+        renew: renew,
+      );
+    }
+
+    test('starts on', () async {
+      when(() => store.read('renewal_refused')).thenAnswer((_) async => null);
+
+      expect(await repository.wantsRenewal(), isTrue);
+    });
+
+    test('starts off after a refusal', () async {
+      when(() => store.read('renewal_refused')).thenAnswer((_) async => 'true');
+
+      expect(await repository.wantsRenewal(), isFalse);
+    });
+
+    test('starts off when the phone cannot read it', () async {
+      when(() => store.read('renewal_refused')).thenThrow(Exception('locked'));
+
+      expect(await repository.wantsRenewal(), isFalse);
+    });
+
+    test('a vote without renewal is remembered as a refusal', () async {
+      serverAccepts();
+
+      await vote(renew: false);
+
+      verify(() => store.write('renewal_refused', 'true')).called(1);
+    });
+
+    test('a vote with renewal forgets the refusal', () async {
+      serverAccepts();
+
+      await vote(renew: true);
+
+      verify(() => store.delete('renewal_refused')).called(1);
+      verifyNever(() => store.write('renewal_refused', any()));
+    });
+
+    test('a vote that fails changes nothing', () async {
+      voteAnswers(500);
+
+      await expectLater(sendVote(), throwsA(isA<VoteUnavailable>()));
+
+      verifyNever(() => store.delete('renewal_refused'));
+    });
+  });
+
   group('stopping the renewal', () {
     test('calls the server', () async {
       when(() => client.stopRenewal('session')).thenAnswer((_) async {});
@@ -279,6 +345,7 @@ void main() {
       await repository.stopRenewal();
 
       verify(() => client.stopRenewal('session')).called(1);
+      verify(() => store.write('renewal_refused', 'true')).called(1);
     });
 
     test('needs a session', () {
@@ -306,6 +373,7 @@ void main() {
         session.clearSession,
         () => store.delete('choice_round_1'),
         () => store.delete('choice_round_2'),
+        () => store.delete('renewal_refused'),
       ]);
     });
 
