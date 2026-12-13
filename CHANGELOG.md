@@ -4,6 +4,25 @@ Les versions de Votidien envoyées sur l'App Store et Google Play. Le numéro de
 
 Le code est public depuis la 0.3.0 : chaque version a désormais son tag, `v0.3.0` et les suivants. La 0.1.0 et la 0.2.0 sont antérieures et n'en ont pas.
 
+## [0.4.0] (10), le 13 décembre 2026
+
+### Ajouté
+
+- **Voter depuis le site.** Le bulletin est aussi sur `votidien.ipapps.dev`, avec un compte Google ou Apple. Le même compte n'a toujours qu'une voix par tour, dans l'application et sur le site. Ce vote ouvre après la mise en ligne de cette version.
+- **Une explication de la reconduction.** Le « i » du bulletin dit comment un vote est reconduit, et quand il compte au 2nd tour.
+- **Effacer ses votes avec un compte Apple** sur la page de suppression du site, qui n'acceptait que Google.
+
+### Modifié
+
+- **La reconduction est allumée d'avance.** « Reconduire pendant 7 jours » l'est dès l'ouverture du bulletin, et le bouton « Voter » le rappelle. Qui l'éteint, ou arrête sa reconduction dans À propos, la retrouve éteinte au vote suivant.
+- **Le nombre de votants compte les votes reconduits dès l'ouverture du tour.** Ils s'ajoutaient d'un coup à la clôture.
+
+### Corrigé
+
+- L'accueil pouvait afficher un votant de trop juste après un vote.
+- Un bulletin resté ouvert après la clôture est rechargé. Il pouvait envoyer un vote pour le duel du lendemain.
+- Un vote et l'arrêt de sa reconduction s'enregistrent ensemble : une panne entre les deux laissait courir la reconduction.
+
 ## [0.3.0] (9), le 30 novembre 2026
 
 ### Ajouté
@@ -51,4 +70,5 @@ Première version.
 - **À propos** : les réglages, la politique de confidentialité, et l'effacement de ses votes.
 - **Le site** : le direct en lecture seule et les badges des stores.
 
+[0.4.0]: https://github.com/ipapps/votidien/tree/v0.4.0
 [0.3.0]: https://github.com/ipapps/votidien/tree/v0.3.0
