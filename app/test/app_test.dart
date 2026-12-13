@@ -5,6 +5,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:votidien/app.dart';
 import 'package:votidien/data/services/device_proof_service.dart';
 import 'package:votidien/data/services/web_sign_in_service.dart';
+import 'package:votidien/domain/models/app_failures.dart';
+import 'package:votidien/domain/models/ballot_choice.dart';
 import 'package:votidien/ui/features/home/views/home_page.dart';
 import 'package:votidien/ui/features/site/views/site_page.dart';
 import 'package:votidien/ui/features/site/views/voting_site_page.dart';
@@ -136,7 +138,15 @@ void main() {
     repositories.session.mayBeOpen = false;
 
     expect(repositories.site.today, isNotNull);
-    expect(await repositories.votes.getMyDay(), isNull);
+    await expectLater(
+      repositories.votes.vote(
+        day: '2027-01-12',
+        round: 1,
+        choice: const BlankChoice(),
+        renew: false,
+      ),
+      throwsA(isA<SessionRequired>()),
+    );
   });
 
   test('the website reads the public files of its own origin', () {

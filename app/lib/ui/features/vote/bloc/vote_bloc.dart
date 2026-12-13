@@ -48,7 +48,8 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
       final today = await _todayRepository.getToday();
       final readAt = _now();
       final open = today.openRound;
-      if (open == null) {
+      final deadline = today.deadline(readAt);
+      if (open == null || _isPast(deadline)) {
         emit(const VoteClosed());
         return;
       }
@@ -81,7 +82,7 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
           day: today.day,
           round: open.round,
           closesAt: open.closesAt,
-          deadline: today.deadline(readAt),
+          deadline: deadline,
           candidates: ballot,
           lastChoice: myDay == null || open.round != 1
               ? null
@@ -95,6 +96,9 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
       emit(const VoteFailure());
     }
   }
+
+  bool _isPast(DateTime? deadline) =>
+      deadline != null && !_now().isBefore(deadline);
 
   /// The switch starts on, unless the last vote left it off. A renewal that
   /// runs always shows. Nothing is renewed on the website.
@@ -136,10 +140,15 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
       final again = ballot.pickedId == event.candidateId;
       emit(
         again
-            ? ballot.copyWith(unpick: true, problem: false)
+            ? ballot.copyWith(
+                unpick: true,
+                signInNeeded: false,
+                problem: false,
+              )
             : ballot.copyWith(
                 pickedId: event.candidateId,
                 blankPicked: false,
+                signInNeeded: false,
                 problem: false,
               ),
       );
@@ -152,6 +161,7 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
         ballot.copyWith(
           blankPicked: !ballot.blankPicked,
           unpick: true,
+          signInNeeded: false,
           problem: false,
         ),
       );
@@ -160,7 +170,7 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
 
   void _onRenewalChanged(VoteRenewalChanged event, Emitter<VoteState> emit) {
     if (state case final VoteBallot ballot) {
-      emit(ballot.copyWith(renew: event.renew));
+      emit(ballot.copyWith(renew: event.renew, signInNeeded: false));
     }
   }
 
@@ -174,11 +184,14 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
     }
   }
 
+  /// Only sends the ballot that asked for the sign-in. The back button of a
+  /// browser closes that screen without a word, so the person may have changed
+  /// the ballot since: « Voter » has to be pressed again.
   Future<void> _onSignInFinished(
     VoteSignInFinished event,
     Emitter<VoteState> emit,
   ) async {
-    if (state case final VoteBallot ballot) {
+    if (state case final VoteBallot ballot when ballot.signInNeeded) {
       final waiting = ballot.copyWith(signInNeeded: false);
       if (event.signedIn) {
         await _send(waiting, emit);
@@ -191,8 +204,11 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
   Future<void> _send(VoteBallot ballot, Emitter<VoteState> emit) async {
     final choice = ballot.choice;
     if (choice == null) return;
-    // The back button of a browser closes the sign-in without a word: what it
-    // left must not open that screen twice.
+    // Left open past its closing, the ballot may be the one of yesterday, with
+    // another duel: the person gets the ballot of now instead.
+    if (_isPast(ballot.deadline)) {
+      return _onStarted(const VoteStarted(), emit);
+    }
     emit(
       ballot.copyWith(submitting: true, signInNeeded: false, problem: false),
     );

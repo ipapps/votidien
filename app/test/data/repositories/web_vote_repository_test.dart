@@ -69,14 +69,31 @@ void main() {
       expect(await repository.getMyDay(), myDay);
     });
 
-    test('is null without a session, and only asks once', () async {
+    test('is null without a session', () async {
       dayAnswers(const VoteApiException(401, code: 'unauthorized'));
 
       expect(await repository.getMyDay(), isNull);
-      expect(await repository.getMyDay(), isNull);
 
-      verify(() => client.fetchMyDay(null)).called(1);
       expect(session.mayBeOpen, isFalse);
+    });
+
+    test('learns without a session that the website closed', () async {
+      dayAnswers(const VoteApiException(401, code: 'unauthorized'));
+      await repository.getMyDay();
+
+      dayAnswers(webClosed);
+
+      await expectLater(repository.getMyDay(), throwsA(isA<WebVoteClosed>()));
+    });
+
+    test('finds the session that another tab opened', () async {
+      dayAnswers(const VoteApiException(401, code: 'unauthorized'));
+      await repository.getMyDay();
+
+      dayAnswers(const MyDayApiModel(myDay));
+
+      expect(await repository.getMyDay(), myDay);
+      expect(session.mayBeOpen, isTrue);
     });
 
     test('says that the website is closed', () {
@@ -155,6 +172,17 @@ void main() {
           renew: false,
         ),
       ).called(1);
+    });
+
+    test('is forgotten with the session, for who signs in next', () async {
+      voteAnswers();
+      await vote();
+
+      dayAnswers(const VoteApiException(401, code: 'unauthorized'));
+      await repository.getMyDay();
+
+      expect(await repository.getChoice(day: day, round: 1), isNull);
+      expect(await repository.getLastChoice(round: 1), isNull);
     });
 
     test('tells a closed website from a closed round', () async {

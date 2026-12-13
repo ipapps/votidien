@@ -67,6 +67,8 @@ void main() {
     ).thenThrow(error);
   }
 
+  setUpAll(() => registerFallbackValue(const BlankChoice()));
+
   setUp(() {
     todayRepository = MockTodayRepository();
     candidateRepository = MockCandidateRepository();
@@ -754,6 +756,91 @@ void main() {
         ballot(pickedId: 'alix', submitting: true),
         ballot(pickedId: 'alix', signInNeeded: true),
       ],
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'sends nothing for a candidate that was only tapped since',
+      build: build,
+      seed: () => ballot(blankPicked: true, signInNeeded: true),
+      act: (bloc) => bloc
+        ..add(const VoteCandidatePicked('alix'))
+        ..add(const VoteSignInFinished(signedIn: true)),
+      expect: () => [ballot(pickedId: 'alix')],
+      verify: (_) => verifyNever(
+        () => voteRepository.vote(
+          day: any(named: 'day'),
+          round: any(named: 'round'),
+          choice: any(named: 'choice'),
+          renew: any(named: 'renew'),
+        ),
+      ),
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'any change of the ballot drops the sign-in that was asked',
+      build: build,
+      seed: () => ballot(pickedId: 'alix', signInNeeded: true),
+      act: (bloc) => bloc.add(const VoteRenewalChanged(renew: true)),
+      expect: () => [ballot(pickedId: 'alix', renew: true)],
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'a second tap on the candidate drops it too',
+      build: build,
+      seed: () => ballot(pickedId: 'alix', signInNeeded: true),
+      act: (bloc) => bloc.add(const VoteCandidatePicked('alix')),
+      expect: () => [ballot()],
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'so does the blank vote',
+      build: build,
+      seed: () => ballot(pickedId: 'alix', signInNeeded: true),
+      act: (bloc) => bloc.add(const VoteBlankPicked()),
+      expect: () => [ballot(blankPicked: true)],
+    );
+  });
+
+  group('a ballot left open past its closing', () {
+    VoteBallot yesterday() {
+      return VoteBallot(
+        day: '2027-01-11',
+        round: 1,
+        closesAt: '18:00',
+        deadline: serverNow,
+        candidates: [alix],
+        pickedId: 'alix',
+      );
+    }
+
+    tearDown(
+      () => verifyNever(
+        () => voteRepository.vote(
+          day: any(named: 'day'),
+          round: any(named: 'round'),
+          choice: any(named: 'choice'),
+          renew: any(named: 'renew'),
+        ),
+      ),
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'is replaced by the ballot of now, with nothing picked',
+      build: build,
+      seed: yesterday,
+      act: (bloc) => bloc.add(const VoteSubmitted()),
+      expect: () => [const VoteLoading(), ballot(renew: true)],
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'says that the round is closed until the next one opens',
+      setUp: () => when(todayRepository.getToday).thenAnswer(
+        (_) async => today(open: openRound(closes: serverNow)),
+      ),
+      build: build,
+      seed: yesterday,
+      act: (bloc) => bloc.add(const VoteSubmitted()),
+      expect: () => const [VoteLoading(), VoteClosed()],
     );
   });
 

@@ -25,8 +25,8 @@ class WebSessionRepository {
   /// The account that was picked, until the check is done.
   (SignInProvider, String)? _identity;
 
-  /// Only the server can tell whether the cookie is still good. The page asks
-  /// it once, then remembers the answer.
+  /// Only the server can tell whether the cookie is still good. This is its
+  /// last answer: without a session, « Voter » leads straight to the sign-in.
   bool mayBeOpen = true;
 
   /// Throws [SignInFailed] if a script or the server is missing.
@@ -46,11 +46,13 @@ class WebSessionRepository {
     }
   }
 
+  /// The token of an Apple account, for [identify]. The window of Apple stays
+  /// open for a while, and the person may pick a Google account meanwhile.
+  ///
   /// Throws [SignInCancelled] or [SignInFailed].
-  Future<WebCheck> askApple() async {
+  Future<String> askApple() async {
     final challenge = _challenge ?? (throw const SignInFailed());
-    final token = await _service.requestAppleToken(challenge);
-    return identify(SignInProvider.apple, token);
+    return _service.requestAppleToken(challenge);
   }
 
   /// Takes the token of an account, and says what the check must carry.

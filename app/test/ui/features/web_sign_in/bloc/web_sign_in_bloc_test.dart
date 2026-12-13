@@ -62,7 +62,12 @@ void main() {
 
   blocTest<WebSignInBloc, WebSignInState>(
     'an account of Apple leads to the same check',
-    setUp: () => when(repository.askApple).thenAnswer((_) async => check),
+    setUp: () {
+      when(repository.askApple).thenAnswer((_) async => 'apple-id');
+      when(
+        () => repository.identify(SignInProvider.apple, 'apple-id'),
+      ).thenReturn(check);
+    },
     build: build,
     seed: () => const WebSignInReady(offer),
     act: (bloc) => bloc.add(const WebSignInAppleRequested()),
@@ -87,8 +92,10 @@ void main() {
     expect: () => const [WebSignInFailure()],
   );
 
-  test('Google answers while the window of Apple is open: one wins', () async {
-    final apple = Completer<WebCheck>();
+  Future<void> googleWinsOver(
+    void Function(Completer<String> apple) answer,
+  ) async {
+    final apple = Completer<String>();
     when(repository.prepare).thenAnswer((_) async => offer);
     when(repository.askApple).thenAnswer((_) => apple.future);
     when(
@@ -101,12 +108,23 @@ void main() {
       ..add(const WebSignInAppleRequested())
       ..add(const WebSignInGoogleAnswered('id'));
     await bloc.stream.firstWhere((state) => state is WebSignInChecking);
-    apple.complete(const WebCheck(siteKey: 'site-key', proof: 'late'));
+    answer(apple);
     await Future<void>.delayed(Duration.zero);
 
     expect(bloc.state, const WebSignInChecking(check));
+    verifyNever(() => repository.identify(SignInProvider.apple, any()));
     await bloc.close();
-  });
+  }
+
+  test(
+    'an account of Apple that comes after Google is dropped',
+    () => googleWinsOver((apple) => apple.complete('late')),
+  );
+
+  test(
+    'a failure of Apple that comes after Google is dropped',
+    () => googleWinsOver((apple) => apple.completeError(const SignInFailed())),
+  );
 
   blocTest<WebSignInBloc, WebSignInState>(
     'the ticket opens the session',

@@ -34,7 +34,7 @@ void main() {
         token: 'session',
         round: 1,
         candidateId: 'alix',
-        renew: true,
+        renew: any(named: 'renew'),
       ),
     ).thenThrow(VoteApiException(status));
   }
@@ -104,10 +104,9 @@ void main() {
         renew: false,
       );
 
-      final [key, value, ...] = verify(
-        () => store.write(captureAny(), captureAny()),
-      ).captured;
-      expect(key, 'choice_round_1');
+      final value = verify(
+        () => store.write('choice_round_1', captureAny()),
+      ).captured.single;
       expect(jsonDecode(value as String), {'day': '2027-01-12', 'blank': true});
     });
 
@@ -329,12 +328,32 @@ void main() {
       verifyNever(() => store.write('renewal_refused', any()));
     });
 
-    test('a vote that fails changes nothing', () async {
+    test('a refusal stays even if the answer of the server is lost', () async {
       voteAnswers(500);
 
-      await expectLater(sendVote(), throwsA(isA<VoteUnavailable>()));
+      await expectLater(
+        vote(renew: false),
+        throwsA(isA<VoteUnavailable>()),
+      );
+
+      verify(() => store.write('renewal_refused', 'true')).called(1);
+    });
+
+    test('a failed vote with renewal keeps the earlier refusal', () async {
+      voteAnswers(500);
+
+      await expectLater(vote(renew: true), throwsA(isA<VoteUnavailable>()));
 
       verifyNever(() => store.delete('renewal_refused'));
+    });
+
+    test('a phone that cannot write it still votes', () async {
+      serverAccepts();
+      when(
+        () => store.write('renewal_refused', any()),
+      ).thenThrow(Exception('locked'));
+
+      await expectLater(vote(renew: false), completes);
     });
   });
 

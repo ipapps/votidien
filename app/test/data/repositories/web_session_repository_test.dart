@@ -84,8 +84,9 @@ void main() {
     serverAnswers();
     await repository.prepare();
 
+    final token = await repository.askApple();
     expect(
-      await repository.askApple(),
+      repository.identify(SignInProvider.apple, token),
       WebCheck(siteKey: 'site-key', proof: attestationNonce('abc', 'apple-id')),
     );
     await repository.signIn('ticket');
@@ -94,6 +95,27 @@ void main() {
       () => client.signInFromWeb(
         provider: 'apple',
         idToken: 'apple-id',
+        challenge: 'abc',
+        proof: {'platform': 'web', 'turnstile': 'ticket'},
+      ),
+    ).called(1);
+  });
+
+  test('Apple answering after Google leaves the account of Google', () async {
+    when(
+      () => service.requestAppleToken('abc'),
+    ).thenAnswer((_) async => 'apple-id');
+    serverAnswers();
+    await repository.prepare();
+    repository.identify(SignInProvider.google, 'id');
+
+    await repository.askApple();
+    await repository.signIn('ticket');
+
+    verify(
+      () => client.signInFromWeb(
+        provider: 'google',
+        idToken: 'id',
         challenge: 'abc',
         proof: {'platform': 'web', 'turnstile': 'ticket'},
       ),

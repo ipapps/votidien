@@ -50,19 +50,24 @@ class WebSignInBloc extends Bloc<WebSignInEvent, WebSignInState> {
   }
 
   /// The zones stay on screen behind the window of Apple: closing it changes
-  /// nothing, and the same challenge is still good.
+  /// nothing, and the same challenge is still good. An answer that comes after
+  /// the page moved on, with a Google account or another challenge, is dropped.
   Future<void> _onAppleRequested(
     WebSignInAppleRequested event,
     Emitter<WebSignInState> emit,
   ) async {
-    if (state is! WebSignInReady) return;
+    final asked = state;
+    if (asked is! WebSignInReady) return;
     try {
-      final check = await _repository.askApple();
-      if (state is WebSignInReady) emit(WebSignInChecking(check));
+      final token = await _repository.askApple();
+      if (state != asked) return;
+      emit(
+        WebSignInChecking(_repository.identify(SignInProvider.apple, token)),
+      );
     } on SignInCancelled {
       return;
     } on SignInFailed {
-      emit(const WebSignInFailure());
+      if (state == asked) emit(const WebSignInFailure());
     }
   }
 

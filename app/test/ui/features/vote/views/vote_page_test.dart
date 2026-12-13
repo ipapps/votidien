@@ -687,6 +687,29 @@ void main() {
       ).called(1);
     });
 
+    testWidgets('opens the sign-in once for one vote', (tester) async {
+      final asked = ballot(pickedId: 'alix').copyWith(signInNeeded: true);
+      whenListen(
+        bloc,
+        Stream<VoteState>.fromIterable([
+          asked,
+          asked.copyWith(pickedId: 'basile'),
+        ]),
+        initialState: ballot(pickedId: 'alix'),
+      );
+      await tester.pumpWidget(
+        routed(
+          BlocProvider<VoteBloc>.value(value: bloc, child: const VoteView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Fermer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('page /connexion'), findsNothing);
+    });
+
     testWidgets('closing the sign-in keeps the ballot', (tester) async {
       await reachSignIn(tester, null);
 

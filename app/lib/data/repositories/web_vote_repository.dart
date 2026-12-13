@@ -8,7 +8,7 @@ import 'package:votidien/domain/models/ballot_choice.dart';
 import 'package:votidien/domain/models/today.dart';
 
 /// The vote from the website. A browser may be shared, so the choice, which is
-/// an opinion, is only remembered until the page closes.
+/// an opinion, is only remembered until the session or the page closes.
 class WebVoteRepository implements BallotRepository {
   WebVoteRepository({required this._session, required this._apiClient});
 
@@ -17,25 +17,29 @@ class WebVoteRepository implements BallotRepository {
   final Map<int, (String, BallotChoice)> _choices = {};
 
   Future<T> _withSession<T>(Future<T> Function() call) async {
-    if (!_session.mayBeOpen) throw const SessionRequired();
     try {
       return await call();
     } on VoteApiException catch (error) {
       if (error.isWebClosed) throw const WebVoteClosed();
       if (error.statusCode == HttpStatus.unauthorized) {
         _session.mayBeOpen = false;
+        _choices.clear();
         throw const SessionRequired();
       }
       rethrow;
     }
   }
 
+  /// Always asks the server, even without a session: it also says whether the
+  /// website is closed.
   @override
   Future<MyDay?> getMyDay() async {
     try {
-      return await _withSession(
+      final myDay = await _withSession(
         () async => (await _apiClient.fetchMyDay(null)).myDay,
       );
+      _session.mayBeOpen = true;
+      return myDay;
     } on SessionRequired {
       return null;
     } on WebVoteClosed {
@@ -52,6 +56,7 @@ class WebVoteRepository implements BallotRepository {
     required BallotChoice choice,
     required bool renew,
   }) async {
+    if (!_session.mayBeOpen) throw const SessionRequired();
     try {
       await _withSession(
         () => _apiClient.vote(

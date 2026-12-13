@@ -52,12 +52,15 @@ class VoteView extends StatelessWidget {
     bloc.add(VoteSignInFinished(signedIn: signedIn ?? false));
   }
 
+  bool _needsSignIn(VoteState state) =>
+      state is VoteBallot && state.signInNeeded;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: BlocConsumer<VoteBloc, VoteState>(
         listenWhen: (previous, current) =>
-            current is VoteBallot && current.signInNeeded,
+            _needsSignIn(current) && !_needsSignIn(previous),
         listener: (context, state) => _signIn(context),
         builder: (context, state) => switch (state) {
           VoteLoading() => const LoadingView(),

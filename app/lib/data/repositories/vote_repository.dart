@@ -101,6 +101,8 @@ class VoteRepository implements BallotRepository {
     required BallotChoice choice,
     required bool renew,
   }) async {
+    // Before the answer, which may get lost after the server took the vote.
+    if (!renew) await _keepRefusal(refused: true);
     try {
       await _withSession(
         (token) => _apiClient.vote(
@@ -127,13 +129,18 @@ class VoteRepository implements BallotRepository {
         BlankChoice() => {'day': day, 'blank': true},
       }),
     );
-    await _keepRefusal(refused: !renew);
+    if (renew) await _keepRefusal(refused: false);
   }
 
-  Future<void> _keepRefusal({required bool refused}) {
-    return refused
-        ? _store.write(_refusalKey, 'true')
-        : _store.delete(_refusalKey);
+  /// It only sets how the switch starts: no failure here may stop a vote.
+  Future<void> _keepRefusal({required bool refused}) async {
+    try {
+      await (refused
+          ? _store.write(_refusalKey, 'true')
+          : _store.delete(_refusalKey));
+    } on Exception {
+      return;
+    }
   }
 
   /// Unreadable, a refusal may be there: the switch then starts off.
