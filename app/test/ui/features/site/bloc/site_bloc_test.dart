@@ -128,13 +128,38 @@ void main() {
       final bloc = await openedToVote();
       when(votes.getMyDay).thenAnswer((_) async => voted);
 
-      bloc.add(const SiteRefreshed());
+      bloc
+        ..add(const SiteBallotOpened())
+        ..add(const SiteRefreshed());
       await settle();
       await settle();
 
       final state = bloc.state as SiteLoaded;
       expect(state.myDay, voted);
       expect(state.live, const Live(round: 1, voters: 13));
+    });
+
+    test('a renewal found at the sign-in was already counted', () async {
+      when(votes.getMyDay).thenAnswer((_) async => null);
+      final bloc = await openedToVote();
+      when(votes.getMyDay).thenAnswer(
+        (_) async => const MyDay(
+          votedRound1: true,
+          votedRound2: false,
+          renewing: true,
+        ),
+      );
+
+      bloc
+        ..add(const SiteBallotOpened())
+        ..add(const SiteRefreshed());
+      await settle();
+      await settle();
+
+      expect(
+        (bloc.state as SiteLoaded).live,
+        const Live(round: 1, voters: 12),
+      );
     });
 
     test('says that the website is closed, until it opens again', () async {

@@ -472,6 +472,7 @@ void main() {
       await refresh(bloc);
       expect(votersOf(bloc), 12);
 
+      bloc.add(const HomeBallotOpened());
       when(voteRepository.getMyDay).thenAnswer((_) async => voted);
       await refresh(bloc);
       expect(votersOf(bloc), 13);
@@ -501,10 +502,35 @@ void main() {
       final bloc = build();
       await refresh(bloc);
 
+      bloc.add(const HomeBallotOpened());
       when(voteRepository.getMyDay).thenAnswer((_) async => voted);
       await refresh(bloc);
 
       expect(votersOf(bloc), 12);
+      await bloc.close();
+    });
+
+    test('a count that caught up behind the ballot holds the vote', () async {
+      when(voteRepository.getMyDay).thenAnswer((_) async => notYet);
+      final bloc = build();
+      await refresh(bloc);
+      bloc.add(const HomeBallotOpened());
+
+      // The home goes on reading the count while the person is still on
+      // the screen of the vote.
+      when(
+        todayRepository.getLive,
+      ).thenAnswer((_) async => const Live(round: 1, voters: 13));
+      now = now.add(const Duration(minutes: 1));
+      bloc.add(const HomeTicked());
+      await settle();
+      await settle();
+      expect(votersOf(bloc), 13);
+
+      when(voteRepository.getMyDay).thenAnswer((_) async => voted);
+      await refresh(bloc);
+
+      expect(votersOf(bloc), 13);
       await bloc.close();
     });
 
@@ -522,6 +548,7 @@ void main() {
       when(voteRepository.getMyDay).thenAnswer((_) async => notYet);
       final bloc = build();
       await refresh(bloc);
+      bloc.add(const HomeBallotOpened());
       when(voteRepository.getMyDay).thenAnswer((_) async => voted);
       await refresh(bloc);
       expect(votersOf(bloc), 13);

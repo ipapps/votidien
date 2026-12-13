@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:votidien/domain/models/today.dart';
 import 'package:votidien/ui/core/countdown.dart';
@@ -24,6 +25,7 @@ class OpenVote extends StatelessWidget {
   /// Back from the ballot, the home shows again and its ResumeListener
   /// refreshes it, so the vote just cast is counted at once.
   void _vote(BuildContext context) {
+    context.read<HomeBloc>().add(const HomeBallotOpened());
     unawaited(context.push('/vote'));
   }
 

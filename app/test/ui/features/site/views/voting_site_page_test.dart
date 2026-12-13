@@ -83,6 +83,22 @@ void main() {
     expect(told.last, isFalse);
   });
 
+  testWidgets('a vote counts as soon as the visitor is back', (tester) async {
+    myDayIs(null);
+    await pumpPage(tester);
+    expect(find.text('12'), findsOneWidget);
+
+    await tester.tap(find.text('Voter au 1er tour'));
+    await tester.pumpAndSettle();
+    myDayIs(
+      const MyDay(votedRound1: true, votedRound2: false, renewing: false),
+    );
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('13'), findsOneWidget);
+  });
+
   testWidgets('a renewal of the app shows, and the vote stays possible', (
     tester,
   ) async {

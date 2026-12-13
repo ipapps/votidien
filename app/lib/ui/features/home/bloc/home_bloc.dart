@@ -45,6 +45,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required this._random,
   }) : super(const HomeLoading()) {
     on<HomeRefreshed>(_onRefreshed);
+    on<HomeBallotOpened>(_onBallotOpened);
     on<HomeTicked>(_onTicked);
     _ticks = ticks.listen((_) => add(const HomeTicked()));
   }
@@ -81,6 +82,12 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     await _load(emit);
   }
 
+  void _onBallotOpened(HomeBallotOpened event, Emitter<HomeState> emit) {
+    if (state case HomeLoaded(:final today, :final live)) {
+      _countOwnVote.openBallot(today.day, live);
+    }
+  }
+
   Future<void> _onTicked(HomeTicked event, Emitter<HomeState> emit) async {
     // At the second of the closing, the screen changes at once, before the
     // results are even there.
@@ -107,10 +114,6 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final round = today.openRound?.round;
       final countedBefore =
           round != null && (_myDay?.mayBeCounted(round) ?? false);
-      final shownBefore = switch (state) {
-        HomeLoaded(:final live?) when live.round == round => live.voters,
-        _ => null,
-      };
       final fetched = open ? await _todayRepository.getLive() : null;
       await _readMyDay(today.day);
       final live = _countOwnVote(
@@ -118,7 +121,6 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         today.day,
         countedBefore: countedBefore,
         votedNow: _hasVoted(round),
-        shownBefore: shownBefore,
       );
       await _reminderRepository.sync(today.reminders);
 

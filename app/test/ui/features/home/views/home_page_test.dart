@@ -247,6 +247,7 @@ void main() {
       await tester.tap(find.text('Voter au 1er tour'));
       await tester.pumpAndSettle();
       expect(find.text('page /vote'), findsOneWidget);
+      verify(() => bloc.add(const HomeBallotOpened())).called(1);
 
       await tester.tap(find.text('Fermer'));
       await tester.pumpAndSettle();

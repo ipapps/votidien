@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:votidien/domain/models/today.dart';
 import 'package:votidien/ui/core/baro_button.dart';
@@ -147,7 +148,10 @@ class _OpenVote extends StatelessWidget {
             VoteAction(
               open: open,
               myDay: state.myDay,
-              onVote: () => unawaited(context.push('/vote')),
+              onVote: () {
+                context.read<SiteBloc>().add(const SiteBallotOpened());
+                unawaited(context.push('/vote'));
+              },
             ),
         ],
       ],

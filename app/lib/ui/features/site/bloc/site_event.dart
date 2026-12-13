@@ -12,6 +12,11 @@ final class SiteRefreshed extends SiteEvent {
   const SiteRefreshed();
 }
 
+/// The person leaves for the ballot. The screen stays behind it.
+final class SiteBallotOpened extends SiteEvent {
+  const SiteBallotOpened();
+}
+
 /// One second went by.
 final class SiteTicked extends SiteEvent {
   const SiteTicked();

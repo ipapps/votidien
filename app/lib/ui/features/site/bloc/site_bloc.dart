@@ -45,6 +45,7 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
   }) : _voting = _voteRepository == null ? SiteVoting.none : SiteVoting.open,
        super(const SiteLoading()) {
     on<SiteRefreshed>(_onRefreshed);
+    on<SiteBallotOpened>(_onBallotOpened);
     on<SiteTicked>(_onTicked);
     _ticks = ticks.listen((_) => add(const SiteTicked()));
   }
@@ -83,6 +84,12 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
     await _load(emit);
   }
 
+  void _onBallotOpened(SiteBallotOpened event, Emitter<SiteState> emit) {
+    if (state case SiteLoaded(:final today, :final live)) {
+      _countOwnVote.openBallot(today.day, live);
+    }
+  }
+
   Future<void> _onTicked(SiteTicked event, Emitter<SiteState> emit) async {
     final next = _nextRefresh;
     if (next == null || _now().isBefore(next)) return;
@@ -99,18 +106,15 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
       final round = today.openRound?.round;
       final countedBefore =
           round != null && (_myDay?.mayBeCounted(round) ?? false);
-      final shownBefore = switch (state) {
-        SiteLoaded(:final live?) when live.round == round => live.voters,
-        _ => null,
-      };
       final fetched = round == null ? null : await _todayRepository.getLive();
       await _readMyDay(today);
       final live = _countOwnVote(
         fetched,
         today.day,
-        countedBefore: countedBefore,
+        // A vote of the website starts no renewal: one that runs now was
+        // already counted, even if it only shows since the sign-in.
+        countedBefore: countedBefore || (_myDay?.renewing ?? false),
         votedNow: _hasVoted(round),
-        shownBefore: shownBefore,
       );
       final deadline = today.deadline(readAt);
       emit(
