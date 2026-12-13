@@ -1,7 +1,9 @@
+use crate::renewals::on_ballot;
 use domain::{
     ballot::Choice,
     ids::{CandidateId, VoterKey},
     round::Round,
+    tally::Duel,
 };
 use jiff::{Timestamp, civil::Date};
 use jiff_sqlx::ToSqlx;
@@ -84,18 +86,28 @@ pub async fn record_vote(pool: &PgPool, vote: &NewVote<'_>) -> Result<Recorded, 
 }
 
 /// The voters of a round so far, for the live participation, blank votes
-/// included. Renewed votes only exist after the close, so they never appear
-/// here.
+/// included. A running renewal counts from the opening, once for its owner,
+/// so the number stays the same when the close casts it.
 ///
 /// # Errors
 ///
 /// Fails if the database is unreachable.
-pub async fn participation(pool: &PgPool, day: Date, round: Round) -> Result<i64, sqlx::Error> {
+pub async fn participation(
+    pool: &PgPool,
+    day: Date,
+    round: Round,
+    duel: Option<&Duel>,
+) -> Result<i64, sqlx::Error> {
+    let standing = on_ballot(round, duel);
     sqlx::query_scalar!(
-        "SELECT count(*) AS \"count!\" FROM votes
-         WHERE day = $1 AND round = $2 AND origin = 'direct'",
+        "SELECT count(*) AS \"count!\" FROM (
+             SELECT voter_key FROM votes WHERE day = $1 AND round = $2
+             UNION
+             SELECT voter_key FROM due_renewals($1, $3)
+         ) AS voters",
         day.to_sqlx(),
         round.number(),
+        standing.as_deref(),
     )
     .fetch_one(pool)
     .await
@@ -129,10 +141,23 @@ mod tests {
     use super::{
         NewVote, Recorded, delete_voter, ensure_voter, has_voted, participation, record_vote,
     };
-    use crate::testing::{add_candidate, add_voter, choice, day, instant, vote, vote_blank, voter};
-    use domain::{ballot::Choice, round::Round};
-    use jiff_sqlx::ToSqlx;
+    use crate::{
+        candidates::deactivate_candidate,
+        closing::{Closing, close_round},
+        renewals::set_renewal,
+        testing::{add_candidate, add_voter, choice, day, id, instant, vote, vote_blank, voter},
+    };
+    use domain::{ballot::Choice, ids::VoterKey, round::Round, tally::Duel};
     use sqlx::PgPool;
+
+    /// The voters of the second day.
+    async fn voters(pool: &PgPool, round: Round, duel: Option<&Duel>) -> i64 {
+        participation(pool, day(2), round, duel).await.unwrap()
+    }
+
+    async fn renew(pool: &PgPool, key: &VoterKey, choice: &Choice, until: i8) {
+        set_renewal(pool, key, choice, day(until)).await.unwrap();
+    }
 
     #[sqlx::test(migrator = "crate::MIGRATOR")]
     async fn registering_a_voter_twice_keeps_the_first_date(pool: PgPool) {
@@ -270,7 +295,9 @@ mod tests {
         vote(&pool, &first, 2, Round::Second, "a").await;
         vote(&pool, &first, 3, Round::First, "a").await;
 
-        let count = participation(&pool, day(2), Round::First).await.unwrap();
+        let count = participation(&pool, day(2), Round::First, None)
+            .await
+            .unwrap();
 
         assert_eq!(count, 2);
     }
@@ -283,29 +310,86 @@ mod tests {
         vote(&pool, &first, 2, Round::First, "a").await;
         vote_blank(&pool, &second, 2, Round::First).await;
 
-        let count = participation(&pool, day(2), Round::First).await.unwrap();
+        let count = participation(&pool, day(2), Round::First, None)
+            .await
+            .unwrap();
 
         assert_eq!(count, 2);
     }
 
     #[sqlx::test(migrator = "crate::MIGRATOR")]
-    async fn participation_ignores_renewed_votes(pool: PgPool) {
+    async fn participation_counts_a_renewal_before_its_owner_votes(pool: PgPool) {
         add_candidate(&pool, "a", 1970).await;
-        let key = add_voter(&pool, 'a').await;
-        sqlx::query!(
-            "INSERT INTO votes (voter_key, day, round, candidate_id, voted_at, origin)
-             VALUES ($1, $2, 1, 'a', $3, 'renewed')",
-            key.as_str(),
-            day(2).to_sqlx(),
-            instant(2).to_sqlx(),
+        add_candidate(&pool, "b", 1970).await;
+        let voter = add_voter(&pool, 'a').await;
+        let renewer = add_voter(&pool, 'b').await;
+        vote(&pool, &voter, 2, Round::First, "a").await;
+        renew(&pool, &renewer, &choice("a"), 2).await;
+
+        assert_eq!(voters(&pool, Round::First, None).await, 2);
+
+        vote(&pool, &renewer, 2, Round::First, "b").await;
+
+        assert_eq!(voters(&pool, Round::First, None).await, 2);
+    }
+
+    #[sqlx::test(migrator = "crate::MIGRATOR")]
+    async fn participation_leaves_out_a_renewal_that_would_not_vote(pool: PgPool) {
+        add_candidate(&pool, "a", 1970).await;
+        add_candidate(&pool, "b", 1970).await;
+        let expired = add_voter(&pool, 'a').await;
+        let withdrawn = add_voter(&pool, 'b').await;
+        renew(&pool, &expired, &choice("a"), 1).await;
+        renew(&pool, &withdrawn, &choice("b"), 5).await;
+        deactivate_candidate(&pool, &id("b")).await.unwrap();
+
+        assert_eq!(voters(&pool, Round::First, None).await, 0);
+    }
+
+    #[sqlx::test(migrator = "crate::MIGRATOR")]
+    async fn participation_of_a_duel_only_counts_its_renewals_and_the_blank_ones(pool: PgPool) {
+        for candidate in ["a", "b", "c"] {
+            add_candidate(&pool, candidate, 1970).await;
+        }
+        for (digit, candidate) in [('a', "a"), ('b', "b"), ('c', "c")] {
+            let key = add_voter(&pool, digit).await;
+            renew(&pool, &key, &choice(candidate), 5).await;
+        }
+        let blank = add_voter(&pool, 'd').await;
+        renew(&pool, &blank, &Choice::Blank, 5).await;
+        let duel = Duel {
+            first: id("a"),
+            second: id("b"),
+        };
+
+        assert_eq!(voters(&pool, Round::First, None).await, 4);
+        assert_eq!(voters(&pool, Round::Second, Some(&duel)).await, 3);
+        assert_eq!(voters(&pool, Round::Second, None).await, 1);
+    }
+
+    #[sqlx::test(migrator = "crate::MIGRATOR")]
+    async fn the_close_does_not_move_the_participation(pool: PgPool) {
+        add_candidate(&pool, "a", 1970).await;
+        let voter = add_voter(&pool, 'a').await;
+        let renewer = add_voter(&pool, 'b').await;
+        vote(&pool, &voter, 2, Round::First, "a").await;
+        renew(&pool, &renewer, &choice("a"), 5).await;
+        let before = voters(&pool, Round::First, None).await;
+
+        close_round(
+            &pool,
+            &Closing {
+                day: day(2),
+                round: Round::First,
+                at: instant(2),
+                duel: None,
+            },
         )
-        .execute(&pool)
         .await
         .unwrap();
 
-        let count = participation(&pool, day(2), Round::First).await.unwrap();
-
-        assert_eq!(count, 0);
+        assert_eq!(before, 2);
+        assert_eq!(voters(&pool, Round::First, None).await, before);
     }
 
     #[sqlx::test(migrator = "crate::MIGRATOR")]

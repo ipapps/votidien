@@ -1,3 +1,4 @@
+use crate::renewals::on_ballot;
 use domain::{
     ids::CandidateId,
     round::Round,
@@ -54,34 +55,21 @@ pub async fn close_round(pool: &PgPool, closing: &Closing<'_>) -> Result<Closure
     Ok(Closure::Closed)
 }
 
-/// A daily second round only renews a vote for a candidate of the duel. A
-/// blank vote is on every ballot, so it is always renewed.
+/// Casts the vote of each running renewal whose owner did not vote.
 async fn apply_renewals(
     transaction: &mut Transaction<'_, Postgres>,
     closing: &Closing<'_>,
 ) -> Result<(), sqlx::Error> {
-    let allowed: Option<Vec<String>> = match closing.round {
-        Round::First => None,
-        Round::Second => Some(closing.duel.map_or_else(Vec::new, |duel| {
-            vec![
-                duel.first.as_str().to_owned(),
-                duel.second.as_str().to_owned(),
-            ]
-        })),
-    };
+    let standing = on_ballot(closing.round, closing.duel);
     sqlx::query!(
         "INSERT INTO votes (voter_key, day, round, candidate_id, voted_at, origin)
-         SELECT r.voter_key, $1, $2, r.candidate_id, $3, 'renewed'
-         FROM renewals r
-         LEFT JOIN candidates c ON c.id = r.candidate_id
-         WHERE r.ends_on >= $1
-           AND (r.candidate_id IS NULL
-                OR (c.active AND ($4::text[] IS NULL OR r.candidate_id = ANY($4))))
+         SELECT voter_key, $1, $2, candidate_id, $3, 'renewed'
+         FROM due_renewals($1, $4)
          ON CONFLICT (voter_key, day, round) DO NOTHING",
         closing.day.to_sqlx(),
         closing.round.number(),
         closing.at.to_sqlx(),
-        allowed.as_deref(),
+        standing.as_deref(),
     )
     .execute(&mut **transaction)
     .await

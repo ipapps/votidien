@@ -1,10 +1,26 @@
 use domain::{
     ballot::Choice,
     ids::{CandidateId, VoterKey},
+    round::Round,
+    tally::Duel,
 };
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
+
+/// The candidates that a renewal may vote for, or nothing when all of them
+/// stand. A daily second round only renews a vote for a candidate of the duel.
+pub(crate) fn on_ballot(round: Round, duel: Option<&Duel>) -> Option<Vec<String>> {
+    match round {
+        Round::First => None,
+        Round::Second => Some(duel.map_or_else(Vec::new, |duel| {
+            vec![
+                duel.first.as_str().to_owned(),
+                duel.second.as_str().to_owned(),
+            ]
+        })),
+    }
+}
 
 /// Starts renewing a choice, or replaces the current one. A blank choice is
 /// renewed as blank.

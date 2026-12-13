@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO votes (voter_key, day, round, candidate_id, voted_at, origin)\n         SELECT voter_key, $1, $2, candidate_id, $3, 'renewed'\n         FROM due_renewals($1, $4)\n         ON CONFLICT (voter_key, day, round) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Int2",
+        "Timestamptz",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a6d3b72040418d1681879363edb2e8ff00568d9889824856d5b4959b400b7944"
+}

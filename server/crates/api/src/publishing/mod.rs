@@ -81,7 +81,10 @@ impl Publisher {
         }
         if has_news || self.live_is_due(now) {
             let voters = match phase.open_round {
-                Some(open) => participation(pool, phase.day, open.round).await?,
+                Some(open) => {
+                    let duel = duel_of(pool, calendar, phase.day, open.round).await?;
+                    participation(pool, phase.day, open.round, duel.as_ref()).await?
+                }
                 None => 0,
             };
             let live = serde_json::to_vec(&Live::new(&phase, voters))?;
@@ -796,6 +799,28 @@ mod tests {
             stage.json(HISTORY).await["days"].as_array().unwrap().len(),
             1
         );
+    }
+
+    #[sqlx::test(migrator = "data::MIGRATOR")]
+    async fn the_participation_counts_the_renewals_from_the_opening_of_each_round(pool: PgPool) {
+        first_round(&pool).await;
+        add_candidate(&pool, "charlie").await;
+        for (digit, renewed) in [('d', "bravo"), ('e', "charlie")] {
+            let voter = add_voter(&pool, digit).await;
+            set_renewal(&pool, &voter, &choice(renewed), date(1, 12))
+                .await
+                .unwrap();
+        }
+        let mut stage = stage();
+
+        stage.close_and_publish(&pool, paris(1, 12, 11)).await;
+        assert_eq!(stage.json(LIVE).await["voters"], json!(5));
+
+        // Only alpha and bravo are in the duel.
+        stage.close_and_publish(&pool, paris(1, 12, 18)).await;
+        let live = stage.json(LIVE).await;
+        assert_eq!(live["round"], json!(2));
+        assert_eq!(live["voters"], json!(1));
     }
 
     #[sqlx::test(migrator = "data::MIGRATOR")]
