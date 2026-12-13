@@ -740,6 +740,108 @@ void main() {
     );
   });
 
+  group('a browser that went back from the sign-in', () {
+    blocTest<VoteBloc, VoteState>(
+      'opens it once, not twice',
+      setUp: () => voteAnswers(const SessionRequired()),
+      build: build,
+      seed: () => ballot(pickedId: 'alix', signInNeeded: true),
+      act: (bloc) => bloc.add(const VoteSubmitted()),
+      expect: () => [
+        ballot(pickedId: 'alix', submitting: true),
+        ballot(pickedId: 'alix', signInNeeded: true),
+      ],
+    );
+  });
+
+  group('on the website', () {
+    VoteBloc buildWeb() {
+      return VoteBloc(
+        todayRepository: todayRepository,
+        candidateRepository: candidateRepository,
+        voteRepository: voteRepository,
+        now: () => serverNow,
+        random: ZeroRandom(),
+      );
+    }
+
+    const renewing = MyDay(
+      votedRound1: false,
+      votedRound2: false,
+      renewing: true,
+    );
+    const done = VoteDone(
+      closesAt: '18:00',
+      renewing: false,
+      offersReminders: false,
+      ballotName: 'Alix Moreau',
+    );
+
+    void voteWorks() {
+      when(
+        () => voteRepository.vote(
+          day: '2027-01-12',
+          round: 1,
+          choice: const CandidateChoice('alix'),
+          renew: false,
+        ),
+      ).thenAnswer((_) async {});
+    }
+
+    tearDown(() => verifyZeroInteractions(reminderRepository));
+
+    blocTest<VoteBloc, VoteState>(
+      'a renewal started in the app is not offered',
+      setUp: () =>
+          when(voteRepository.getMyDay).thenAnswer((_) async => renewing),
+      build: buildWeb,
+      act: (bloc) => bloc.add(const VoteStarted()),
+      expect: () => [const VoteLoading(), ballot()],
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'a vote renews nothing and offers no reminder',
+      setUp: voteWorks,
+      build: buildWeb,
+      seed: () => ballot(pickedId: 'alix'),
+      act: (bloc) => bloc.add(const VoteSubmitted()),
+      expect: () => [ballot(pickedId: 'alix', submitting: true), done],
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'the vote goes on after the sign-in, whatever runs in the app',
+      setUp: () {
+        voteWorks();
+        when(voteRepository.getMyDay).thenAnswer((_) async => renewing);
+      },
+      build: buildWeb,
+      seed: () => ballot(pickedId: 'alix', signInNeeded: true),
+      act: (bloc) => bloc.add(const VoteSignInFinished(signedIn: true)),
+      expect: () => [ballot(pickedId: 'alix', submitting: true), done],
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'says that it is closed at the opening',
+      setUp: () =>
+          when(voteRepository.getMyDay).thenThrow(const WebVoteClosed()),
+      build: buildWeb,
+      act: (bloc) => bloc.add(const VoteStarted()),
+      expect: () => const [VoteLoading(), VoteWebClosed()],
+    );
+
+    blocTest<VoteBloc, VoteState>(
+      'says that it closed before the vote',
+      setUp: () => voteAnswers(const WebVoteClosed()),
+      build: buildWeb,
+      seed: () => ballot(pickedId: 'alix'),
+      act: (bloc) => bloc.add(const VoteSubmitted()),
+      expect: () => [
+        ballot(pickedId: 'alix', submitting: true),
+        const VoteWebClosed(),
+      ],
+    );
+  });
+
   group('the offer of reminders', () {
     const offered = VoteDone(
       closesAt: '18:00',

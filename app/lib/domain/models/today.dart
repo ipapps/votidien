@@ -138,6 +138,11 @@ class MyDay extends Equatable {
 
   bool hasVoted(int round) => round == 1 ? votedRound1 : votedRound2;
 
+  /// Whether nothing is left to do in this round. A renewal votes by itself,
+  /// but the duel only renews a candidate who is in it, which nobody knows
+  /// here: the second round always keeps its button.
+  bool isDone(int round) => hasVoted(round) || (renewing && round == 1);
+
   @override
   List<Object?> get props => [
     votedRound1,

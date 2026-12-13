@@ -14,6 +14,7 @@ import 'package:votidien/ui/core/countdown.dart';
 import 'package:votidien/ui/core/french_format.dart';
 import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/core/theme.dart';
+import 'package:votidien/ui/core/web_closed_view.dart';
 import 'package:votidien/ui/features/vote/bloc/vote_bloc.dart';
 import 'package:votidien/ui/features/vote/views/ballot.dart';
 import 'package:votidien/ui/features/vote/views/candidate_list.dart';
@@ -39,7 +40,10 @@ class VotePage extends StatelessWidget {
 }
 
 class VoteView extends StatelessWidget {
-  const VoteView({super.key});
+  const VoteView({this.offersRenewal = true, super.key});
+
+  /// The website cannot tell when a renewal ends, so it does not offer one.
+  final bool offersRenewal;
 
   Future<void> _signIn(BuildContext context) async {
     final bloc = context.read<VoteBloc>();
@@ -59,6 +63,7 @@ class VoteView extends StatelessWidget {
           VoteFailure() => UnavailableView(
             onRetry: () => context.read<VoteBloc>().add(const VoteStarted()),
           ),
+          VoteWebClosed() => const WebClosedView(),
           VoteClosed() => const _Message(
             title: 'Vote fermé',
             message: "Ce tour n'est pas ouvert pour le moment.",
@@ -93,7 +98,10 @@ class VoteView extends StatelessWidget {
                 const VoteRemindersRequested(),
               ),
             ),
-          VoteBallot() => _Ballot(ballot: state),
+          VoteBallot() => _Ballot(
+            ballot: state,
+            offersRenewal: offersRenewal,
+          ),
         },
       ),
     );
@@ -118,9 +126,10 @@ class _Message extends StatelessWidget {
 }
 
 class _Ballot extends StatelessWidget {
-  const _Ballot({required this.ballot});
+  const _Ballot({required this.ballot, required this.offersRenewal});
 
   final VoteBallot ballot;
+  final bool offersRenewal;
 
   @override
   Widget build(BuildContext context) {
@@ -151,17 +160,19 @@ class _Ballot extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
               child: Column(
                 children: [
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      'Reconduire ce vote pendant 7 jours',
-                      style: bodyStyle(15, color: baroBlue),
+                  if (offersRenewal)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Reconduire ce vote pendant 7 jours',
+                        style: bodyStyle(15, color: baroBlue),
+                      ),
+                      value: ballot.renew,
+                      onChanged: ballot.submitting
+                          ? null
+                          : (renew) =>
+                                bloc.add(VoteRenewalChanged(renew: renew)),
                     ),
-                    value: ballot.renew,
-                    onChanged: ballot.submitting
-                        ? null
-                        : (renew) => bloc.add(VoteRenewalChanged(renew: renew)),
-                  ),
                   if (ballot.problem)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),

@@ -14,15 +14,20 @@ import 'package:votidien/data/repositories/results_repository.dart';
 import 'package:votidien/data/repositories/session_repository.dart';
 import 'package:votidien/data/repositories/today_repository.dart';
 import 'package:votidien/data/repositories/vote_repository.dart';
+import 'package:votidien/data/repositories/web_session_repository.dart';
+import 'package:votidien/data/repositories/web_vote_repository.dart';
 import 'package:votidien/data/services/device_proof_service.dart';
 import 'package:votidien/data/services/identity_service.dart';
 import 'package:votidien/data/services/public_files_client.dart';
 import 'package:votidien/data/services/reminder_service.dart';
 import 'package:votidien/data/services/secure_store.dart';
 import 'package:votidien/data/services/vote_api_client.dart';
+import 'package:votidien/data/services/web_sign_in_service.dart';
 import 'package:votidien/ui/core/app_router.dart';
 import 'package:votidien/ui/core/theme.dart';
+import 'package:votidien/ui/core/web_router.dart';
 import 'package:votidien/ui/features/site/views/site_page.dart';
+import 'package:web_sign_in/web_sign_in.dart' show cookieClient;
 
 /// Everything the screens read. Each entry point builds it once.
 class Repositories {
@@ -83,27 +88,13 @@ class Repositories {
   final ReminderRepository reminders;
 }
 
-class App extends StatefulWidget {
+class App extends StatelessWidget {
   const App({required this.repositories, super.key});
 
   final Repositories repositories;
 
   @override
-  State<App> createState() => _AppState();
-}
-
-class _AppState extends State<App> {
-  final GoRouter _router = buildRouter();
-
-  @override
-  void dispose() {
-    _router.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final repositories = widget.repositories;
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider.value(value: repositories.candidates),
@@ -113,21 +104,46 @@ class _AppState extends State<App> {
         RepositoryProvider.value(value: repositories.votes),
         RepositoryProvider.value(value: repositories.reminders),
       ],
-      child: MaterialApp.router(
-        title: 'Votidien',
-        // No debug ribbon: the store captures are taken from debug builds.
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
-        locale: const Locale('fr'),
-        supportedLocales: const [Locale('fr')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        routerConfig: _router,
-        // The blue panels turn the status bar white, only while they are
-        // under it: everywhere else it stays dark on the white pages.
-        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.dark,
-          child: child!,
-        ),
+      child: const _Screens(build: buildRouter),
+    );
+  }
+}
+
+/// The screens of the app, or those of the voting page.
+class _Screens extends StatefulWidget {
+  const _Screens({required this.build});
+
+  final GoRouter Function() build;
+
+  @override
+  State<_Screens> createState() => _ScreensState();
+}
+
+class _ScreensState extends State<_Screens> {
+  late final GoRouter _router = widget.build();
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp.router(
+      title: 'Votidien',
+      // No debug ribbon: the store captures are taken from debug builds.
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      locale: const Locale('fr'),
+      supportedLocales: const [Locale('fr')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      routerConfig: _router,
+      // The blue panels turn the status bar white, only while they are
+      // under it: everywhere else it stays dark on the white pages.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: child!,
       ),
     );
   }
@@ -160,7 +176,7 @@ class SiteRepositories {
   final ResultsRepository results;
 }
 
-/// The website: the home screen of the app, read only, for computers.
+/// The live view: the home screen of the app, read only, for computers.
 class Site extends StatelessWidget {
   const Site({required this.repositories, super.key});
 
@@ -183,6 +199,66 @@ class Site extends StatelessWidget {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: const SitePage(),
       ),
+    );
+  }
+}
+
+/// What the voting page adds to the live view: a session and a vote.
+class VotingSiteRepositories {
+  const VotingSiteRepositories({
+    required this.site,
+    required this.session,
+    required this.votes,
+  });
+
+  /// The files come from the website itself. The sign-in and the vote go
+  /// straight to the voting server, with the cookie of the session.
+  factory VotingSiteRepositories.connect({
+    required Uri filesUrl,
+    required Uri apiUrl,
+    required WebSignInService signIn,
+    required String googleClientId,
+    required String turnstileSiteKey,
+  }) {
+    final apiClient = VoteApiClient(
+      baseUrl: apiUrl,
+      httpClient: cookieClient(),
+    );
+    final session = WebSessionRepository(
+      service: signIn,
+      apiClient: apiClient,
+      googleClientId: googleClientId,
+      turnstileSiteKey: turnstileSiteKey,
+    );
+    return VotingSiteRepositories(
+      site: SiteRepositories.connect(filesUrl: filesUrl),
+      session: session,
+      votes: WebVoteRepository(session: session, apiClient: apiClient),
+    );
+  }
+
+  final SiteRepositories site;
+  final WebSessionRepository session;
+  final WebVoteRepository votes;
+}
+
+/// The voting page: the live view, the ballot and the sign-in.
+class VotingSite extends StatelessWidget {
+  const VotingSite({required this.repositories, super.key});
+
+  final VotingSiteRepositories repositories;
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider.value(value: repositories.site.candidates),
+        RepositoryProvider.value(value: repositories.site.today),
+        RepositoryProvider.value(value: repositories.site.results),
+        RepositoryProvider.value(value: repositories.session),
+        RepositoryProvider.value(value: repositories.votes),
+      ],
+      child: const _Screens(build: buildWebRouter),
     );
   }
 }

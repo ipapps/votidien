@@ -3,5 +3,7 @@
   "API_URL": "https://api.votidien.ipapps.dev/",
   "GOOGLE_SERVER_CLIENT_ID": "897988215224-f3nb4fua3rfp3it38jitivlku35ioo30.apps.googleusercontent.com",
   "GOOGLE_IOS_CLIENT_ID": "897988215224-nqntqibt630d4omg4la901612r7vjfag.apps.googleusercontent.com",
-  "PLAY_CLOUD_PROJECT_NUMBER": "897988215224"
+  "PLAY_CLOUD_PROJECT_NUMBER": "897988215224",
+  "APPLE_WEB_CLIENT_ID": "dev.ipapps.votidien.web",
+  "TURNSTILE_SITE_KEY": "0x4AAAAAAGtaX4EHHH6yHTJa"
 }

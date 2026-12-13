@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:votidien/app.dart';
 import 'package:votidien/data/services/device_proof_service.dart';
+import 'package:votidien/data/services/web_sign_in_service.dart';
 import 'package:votidien/ui/features/home/views/home_page.dart';
 import 'package:votidien/ui/features/site/views/site_page.dart';
+import 'package:votidien/ui/features/site/views/voting_site_page.dart';
 
 import 'helpers/fixtures.dart';
 
@@ -89,6 +91,52 @@ void main() {
     final context = tester.element(find.byType(SitePage));
     expect(Localizations.localeOf(context), const Locale('fr'));
     expect(find.text('Vote fermé'), findsOneWidget);
+  });
+
+  testWidgets('the voting page opens on the day, in French', (tester) async {
+    final todayRepository = MockTodayRepository();
+    final candidates = MockCandidateRepository();
+    when(todayRepository.getToday).thenAnswer((_) async => today());
+    when(
+      candidates.getCandidatesById,
+    ).thenAnswer((_) async => candidatesById);
+
+    await tester.pumpWidget(
+      VotingSite(
+        repositories: VotingSiteRepositories(
+          site: SiteRepositories(
+            candidates: candidates,
+            today: todayRepository,
+            results: MockResultsRepository(),
+          ),
+          session: MockWebSessionRepository(),
+          votes: MockWebVoteRepository(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(VotingSitePage), findsOneWidget);
+    final context = tester.element(find.byType(VotingSitePage));
+    expect(Localizations.localeOf(context), const Locale('fr'));
+  });
+
+  test('the voting page connects its session to its votes', () async {
+    final repositories = VotingSiteRepositories.connect(
+      filesUrl: Uri.parse('https://votidien.test/'),
+      apiUrl: Uri.parse('https://api.test/'),
+      signIn: WebSignInService(
+        appleClientId: 'dev.test.web',
+        appleReturnUrl: Uri.parse('https://votidien.test/voter/'),
+      ),
+      googleClientId: 'google-client',
+      turnstileSiteKey: 'site-key',
+    );
+    repositories.session.mayBeOpen = false;
+
+    expect(repositories.site.today, isNotNull);
+    expect(await repositories.votes.getMyDay(), isNull);
   });
 
   test('the website reads the public files of its own origin', () {

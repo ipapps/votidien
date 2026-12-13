@@ -27,7 +27,8 @@ use data::{
         photo_of, store_logo, store_photo, upsert_candidate,
     },
     duels::{finalists, set_finalists},
-    settings::{BackupRun, is_paused, last_backup, set_paused},
+    settings::{BackupRun, is_paused, is_web_open, last_backup, set_paused, set_web_open},
+    web_days::recent_web_days,
 };
 use domain::{
     calendar::Calendar,
@@ -72,6 +73,7 @@ pub fn backoffice_router(office: BackOffice) -> Router {
         .route("/candidates/{id}/photo", get(show_photo).post(upload_photo))
         .route("/candidates/{id}/logo", get(show_logo).post(upload_logo))
         .route("/pause", post(change_pause))
+        .route("/web", post(change_web))
         .route("/finalists", post(save_finalists))
         .route("/publish", post(publish))
         .layer(DefaultBodyLimit::max(MAX_PHOTO_BYTES))
@@ -139,12 +141,18 @@ async fn show_home(State(office): State<BackOffice>) -> Result<Html<String>, Bac
     let now = office.clock.now();
     let backup = last_backup(&office.pool).await?;
     let paused = is_paused(&office.pool).await?;
+    let web_open = is_web_open(&office.pool).await?;
+    let web_days = recent_web_days(&office.pool).await?;
     let candidates = all_candidates(&office.pool).await?;
     let finalists = finalists(&office.pool).await?;
     let published = candidates_are_published(&candidates, &office.site).await?;
     Ok(Html(page::home(&page::Home {
         phase: &office.calendar.phase_at(now, paused),
         paused,
+        web: page::Web {
+            open: web_open,
+            days: &web_days,
+        },
         candidates: &candidates,
         finalists: finalists.as_ref(),
         published,
@@ -285,6 +293,19 @@ async fn change_pause(
 }
 
 #[derive(Debug, Deserialize)]
+struct WebForm {
+    open: bool,
+}
+
+async fn change_web(
+    State(office): State<BackOffice>,
+    Form(form): Form<WebForm>,
+) -> Result<Redirect, BackOfficeError> {
+    set_web_open(&office.pool, form.open).await?;
+    Ok(Redirect::to("/"))
+}
+
+#[derive(Debug, Deserialize)]
 struct FinalistsForm {
     first: String,
     second: String,
@@ -334,9 +355,10 @@ mod tests {
     use data::{
         candidates::{active_contenders, all_candidates, deactivate_candidate, logo_of, photo_of},
         duels::finalists,
-        settings::{BackupRun, is_paused},
+        settings::{BackupRun, is_paused, is_web_open},
+        web_days::{count_web_sign_in, count_web_vote},
     };
-    use domain::tally::Duel;
+    use domain::{round::Round, tally::Duel};
     use jiff::{SignedDuration, civil};
     use jiff_sqlx::ToSqlx;
     use serde_json::Value;
@@ -730,6 +752,40 @@ mod tests {
     }
 
     #[sqlx::test(migrator = "data::MIGRATOR")]
+    async fn the_website_is_opened_and_closed(pool: PgPool) {
+        let (_folder, app) = office(&pool);
+
+        assert_back_home(&send(&app, form("/web", "open=true")).await);
+        assert!(is_web_open(&pool).await.unwrap());
+        assert!(
+            text(send(&app, page()).await)
+                .await
+                .contains("Fermer le vote sur le web")
+        );
+
+        assert_back_home(&send(&app, form("/web", "open=false")).await);
+        assert!(!is_web_open(&pool).await.unwrap());
+        assert!(
+            text(send(&app, page()).await)
+                .await
+                .contains("Ouvrir le vote sur le web")
+        );
+    }
+
+    #[sqlx::test(migrator = "data::MIGRATOR")]
+    async fn the_home_page_shows_the_days_of_the_website(pool: PgPool) {
+        let (_folder, app) = office(&pool);
+        count_web_sign_in(&pool, date(1, 12)).await.unwrap();
+        count_web_vote(&pool, date(1, 12), Round::Second)
+            .await
+            .unwrap();
+
+        let body = text(send(&app, page()).await).await;
+
+        assert!(body.contains("<td>2027-01-12</td><td>1</td><td>0</td><td>1</td>"));
+    }
+
+    #[sqlx::test(migrator = "data::MIGRATOR")]
     async fn the_finalists_are_stored(pool: PgPool) {
         add_candidate(&pool, "a").await;
         add_candidate(&pool, "b").await;
@@ -905,6 +961,7 @@ mod tests {
             ("GET", "/"),
             ("POST", "/publish"),
             ("POST", "/pause"),
+            ("POST", "/web"),
             ("POST", "/finalists"),
             ("POST", "/candidates"),
         ] {

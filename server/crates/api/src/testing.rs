@@ -4,7 +4,7 @@ use crate::{
     auth::{
         AuthFailure,
         attestation::{DeviceAttestation, DeviceProof},
-        identity::IdTokens,
+        identity::{IdTokens, WebClients},
         session::Sessions,
     },
     heartbeat::Heartbeat,
@@ -14,7 +14,7 @@ use crate::{
 use async_trait::async_trait;
 use axum::{
     Json, Router,
-    http::{HeaderMap, StatusCode, header::AUTHORIZATION},
+    http::{HeaderMap, HeaderValue, StatusCode, header::AUTHORIZATION},
 };
 use data::{
     candidates::{CandidateRecord, upsert_candidate},
@@ -45,6 +45,8 @@ use tokio::{net::TcpListener, sync::Mutex};
 /// A key generated for the tests alone. It protects nothing.
 pub const RSA_KEY_PEM: &str = include_str!("test_rsa_key.pem");
 const KEY_ID: &str = "test-key";
+/// The website that the tests let in.
+pub const WEB_ORIGIN: &str = "https://votidien.example";
 
 pub fn rsa_key() -> EncodingKey {
     EncodingKey::from_rsa_pem(RSA_KEY_PEM.as_bytes()).unwrap()
@@ -131,7 +133,7 @@ impl IdTokens for FakeIdTokens {
     }
 
     /// A good token carries its nonce after a `#`: `good:12345#nonce`.
-    async fn subject_with_nonce(
+    async fn web_subject(
         &self,
         provider: Provider,
         token: &str,
@@ -165,6 +167,7 @@ impl DeviceAttestation for FakeAttestation {
         let value = match proof {
             DeviceProof::Apple { attestation, .. } => attestation,
             DeviceProof::Google { token } => token,
+            DeviceProof::Web { ticket } => ticket,
         };
         if value == "good" {
             Ok(())
@@ -194,7 +197,11 @@ pub fn app_state(pool: &PgPool, now: Timestamp) -> AppState {
         attestation: Arc::new(FakeAttestation::default()),
         limits: Arc::new(Limits::new()),
         heartbeat: Arc::new(Heartbeat::new(now)),
-        google_web_client_id: Arc::from("page-client"),
+        web_clients: Arc::new(WebClients {
+            google: "google-page".to_owned(),
+            apple: "apple-page".to_owned(),
+        }),
+        web_origin: HeaderValue::from_static(WEB_ORIGIN),
     }
 }
 

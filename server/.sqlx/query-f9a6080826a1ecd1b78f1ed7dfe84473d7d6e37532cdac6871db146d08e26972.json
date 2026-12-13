@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO web_days (day, sign_ins, first_round_votes, second_round_votes)\n         VALUES ($1, $2, $3, $4)\n         ON CONFLICT (day) DO UPDATE SET\n             sign_ins = web_days.sign_ins + excluded.sign_ins,\n             first_round_votes = web_days.first_round_votes + excluded.first_round_votes,\n             second_round_votes = web_days.second_round_votes + excluded.second_round_votes",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f9a6080826a1ecd1b78f1ed7dfe84473d7d6e37532cdac6871db146d08e26972"
+}

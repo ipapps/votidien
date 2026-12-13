@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:votidien/data/repositories/candidate_repository.dart';
 import 'package:votidien/data/repositories/results_repository.dart';
 import 'package:votidien/data/repositories/today_repository.dart';
+import 'package:votidien/data/repositories/vote_repository.dart';
 import 'package:votidien/domain/models/today.dart';
 import 'package:votidien/ui/core/blue_panel.dart';
 import 'package:votidien/ui/core/resume_listener.dart';
@@ -20,22 +21,26 @@ const _wideFrom = 900.0;
 /// The width of the left column on a wide screen.
 const _sideWidth = 400.0;
 
+/// [votes] is only there on the voting page.
+SiteBloc openSite(BuildContext context, {BallotRepository? votes}) {
+  return SiteBloc(
+    todayRepository: context.read<TodayRepository>(),
+    resultsRepository: context.read<ResultsRepository>(),
+    candidateRepository: context.read<CandidateRepository>(),
+    voteRepository: votes,
+    ticks: Stream<void>.periodic(const Duration(seconds: 1)),
+    now: DateTime.now,
+    random: Random(),
+  )..add(const SiteRefreshed());
+}
+
+/// The live view: the home screen of the app, read only.
 class SitePage extends StatelessWidget {
   const SitePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => SiteBloc(
-        todayRepository: context.read<TodayRepository>(),
-        resultsRepository: context.read<ResultsRepository>(),
-        candidateRepository: context.read<CandidateRepository>(),
-        ticks: Stream<void>.periodic(const Duration(seconds: 1)),
-        now: DateTime.now,
-        random: Random(),
-      )..add(const SiteRefreshed()),
-      child: const SiteView(),
-    );
+    return const BlocProvider(create: openSite, child: SiteView());
   }
 }
 

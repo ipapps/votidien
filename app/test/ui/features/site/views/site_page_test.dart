@@ -9,6 +9,7 @@ import 'package:votidien/data/repositories/today_repository.dart';
 import 'package:votidien/domain/models/results.dart';
 import 'package:votidien/domain/models/today.dart';
 import 'package:votidien/ui/core/bar_race.dart';
+import 'package:votidien/ui/core/baro_button.dart';
 import 'package:votidien/ui/core/countdown.dart';
 import 'package:votidien/ui/core/pills.dart';
 import 'package:votidien/ui/core/states.dart';
@@ -140,7 +141,7 @@ void main() {
       expect(find.text('12 345'), findsOneWidget);
       expect(find.text('votants'), findsOneWidget);
       expect(find.byType(TimeLeft), findsOneWidget);
-      expect(find.text('Je vote'), findsNothing);
+      expect(find.byType(BaroButton), findsNothing);
       expect(find.text('A voté'), findsNothing);
     });
 

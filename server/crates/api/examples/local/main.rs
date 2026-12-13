@@ -2,15 +2,16 @@
 //! production: an example is never part of the Docker image.
 //!
 //! It differs from the real server in four ways. Any identity token is
-//! accepted and names its voter, any device proof passes, the clock can be
-//! moved with `POST /local/time` to reach a closing without waiting, and it
-//! serves the public files itself, with a `Date` header that follows that clock.
+//! accepted and names its voter, any proof of a device or of a browser passes,
+//! the clock can be moved with `POST /local/time` to reach a closing without
+//! waiting, and it serves the public files itself, with a `Date` header that
+//! follows that clock.
 
 use api::{
     auth::{
         AuthFailure,
         attestation::{DeviceAttestation, DeviceProof},
-        identity::IdTokens,
+        identity::{IdTokens, WebClients},
         session::Sessions,
     },
     backoffice::{BackOffice, backoffice_router},
@@ -49,6 +50,8 @@ use tokio::{fs, net::TcpListener, signal, time};
 
 const PORT: u16 = 3000;
 const BACKOFFICE_PORT: u16 = 3001;
+/// Where the website is served on this machine.
+const LOCAL_WEBSITE: &str = "http://localhost:8080";
 /// Never a real secret: everything here is thrown away with the local database.
 const LOCAL_SECRET: &str = "1111111111111111111111111111111111111111111111111111111111111111";
 
@@ -93,7 +96,7 @@ impl IdTokens for AnyToken {
         Ok(token.to_owned())
     }
 
-    async fn subject_with_nonce(
+    async fn web_subject(
         &self,
         provider: Provider,
         token: &str,
@@ -231,8 +234,12 @@ async fn main() -> Result<(), StartError> {
         attestation: Arc::new(AnyDevice),
         limits: Arc::new(Limits::new()),
         heartbeat,
-        // No real Google client here: the page shows, but its button cannot sign in.
-        google_web_client_id: Arc::from("local"),
+        // No real client here: the page shows, but its buttons cannot sign in.
+        web_clients: Arc::new(WebClients {
+            google: "local".to_owned(),
+            apple: "local".to_owned(),
+        }),
+        web_origin: HeaderValue::from_static(LOCAL_WEBSITE),
         voter_secret: Arc::new(secret()?),
     };
     let files = Router::new()

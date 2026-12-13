@@ -6,17 +6,18 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:votidien/app.dart';
 import 'package:votidien/data/services/device_proof_service.dart';
 import 'package:votidien/data/services/identity_service.dart';
+import 'package:votidien/data/services/web_sign_in_service.dart';
 
 void main() {
-  // A constant: the website holds no code of the app, and the app none of the
-  // website. The site reads the public files on its own origin.
+  // Constants: the website holds no code of the app, the app none of the
+  // website, and the live view none of the voting page. The site reads the
+  // public files on its own origin.
   if (kIsWeb) {
+    final origin = Uri.base.resolve('/');
     runApp(
-      Site(
-        repositories: SiteRepositories.connect(
-          filesUrl: Uri.base.resolve('/'),
-        ),
-      ),
+      const bool.fromEnvironment('VOTING_PAGE')
+          ? VotingSite(repositories: _votingSite(origin))
+          : Site(repositories: SiteRepositories.connect(filesUrl: origin)),
     );
     return;
   }
@@ -48,5 +49,20 @@ void main() {
               ),
       ),
     ),
+  );
+}
+
+VotingSiteRepositories _votingSite(Uri origin) {
+  return VotingSiteRepositories.connect(
+    filesUrl: origin,
+    apiUrl: Uri.parse(const String.fromEnvironment('API_URL')),
+    signIn: WebSignInService(
+      appleClientId: const String.fromEnvironment('APPLE_WEB_CLIENT_ID'),
+      // Apple only accepts this exact address, with its final slash.
+      appleReturnUrl: origin.resolve('voter/'),
+    ),
+    // The app asks for its tokens with the same client.
+    googleClientId: const String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID'),
+    turnstileSiteKey: const String.fromEnvironment('TURNSTILE_SITE_KEY'),
   );
 }

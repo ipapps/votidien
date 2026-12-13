@@ -56,7 +56,7 @@ stored() { admin ls --versions "stock/$bucket" | grep -c '\.age'; }
 # A digest of each table, so that a restoration is compared to the byte.
 digest() {
   for table in voters candidates candidate_photos candidate_logos votes renewals \
-    round_closures round_results round_blanks duels finalists app_settings; do
+    round_closures round_results round_blanks duels finalists app_settings web_days; do
     sql "$1" "SELECT '$table', count(*), md5(coalesce(string_agg(t::text, ',' ORDER BY t::text), ''))
               FROM $table t"
   done
@@ -80,6 +80,7 @@ sql db "INSERT INTO candidates (id, name, sex, birth_date, party, program_url)
         FROM unnest(string_to_array('a,b,c,d,e,f,g,h,i,j,k,l', ',')) id;
         INSERT INTO candidate_photos VALUES ('a', decode('ffd8ffe0', 'hex'));
         INSERT INTO candidate_logos VALUES ('a', decode('89504e47', 'hex'));
+        INSERT INTO web_days VALUES ('2027-01-12', 3, 2, 1);
         INSERT INTO voters SELECT $voter, '2026-11-01'
         FROM generate_series(0, least($votes, 20000) - 1) n;
         INSERT INTO votes

@@ -1,4 +1,4 @@
-use super::{AuthFailure, play_integrity::PlayIntegrity};
+use super::{AuthFailure, play_integrity::PlayIntegrity, session::Channel, turnstile::Turnstile};
 use appattest::attestation::Attestation;
 use async_trait::async_trait;
 use jiff::Timestamp;
@@ -6,14 +6,28 @@ use jiff::Timestamp;
 /// Apple's root for App Attest, checked once and kept in the repository.
 pub const APPLE_ROOT_PEM: &[u8] = include_bytes!("../../certs/apple_app_attestation_root_ca.pem");
 
-/// What a device sends to prove it runs the real app.
+/// What a device sends to prove it runs the real app, or the voting page to
+/// prove that a person seems to be there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DeviceProof {
     Apple { key_id: String, attestation: String },
     Google { token: String },
+    Web { ticket: String },
 }
 
-/// Checks a device proof. The proof is never stored.
+impl DeviceProof {
+    /// The proof alone decides what kind of session may follow: a browser
+    /// cannot pass for a phone, whose proof it does not have.
+    #[must_use]
+    pub const fn channel(&self) -> Channel {
+        match self {
+            Self::Apple { .. } | Self::Google { .. } => Channel::App,
+            Self::Web { .. } => Channel::Web,
+        }
+    }
+}
+
+/// Checks a proof, which is never stored.
 #[async_trait]
 pub trait DeviceAttestation: Send + Sync {
     async fn verify(
@@ -44,10 +58,11 @@ pub fn verify_app_attest(
         .map_err(|_| AuthFailure::InvalidProof)
 }
 
-/// The real checks: Apple on iOS, Google on Android.
+/// The real checks: Apple on iOS, Google on Android, Cloudflare on the web.
 pub struct RealAttestation {
     pub apple_app_id: String,
     pub play_integrity: PlayIntegrity,
+    pub turnstile: Turnstile,
 }
 
 #[async_trait]
@@ -70,6 +85,7 @@ impl DeviceAttestation for RealAttestation {
                 APPLE_ROOT_PEM,
             ),
             DeviceProof::Google { token } => self.play_integrity.verify(token, nonce, now).await,
+            DeviceProof::Web { ticket } => self.turnstile.verify(ticket, nonce).await,
         }
     }
 }
@@ -83,7 +99,10 @@ mod tests {
         auth::{
             AuthFailure,
             play_integrity::{PlayEndpoints, PlayIntegrity},
+            session::Channel,
+            turnstile::Turnstile,
         },
+        config::HiddenText,
         testing::{RSA_KEY_PEM, fake_http},
     };
     use appattest::testing::{TEST_ROOT_CA_CERT_PEM, build_test_attestation};
@@ -172,6 +191,16 @@ mod tests {
     async fn real_attestation(answer: serde_json::Value) -> RealAttestation {
         let tokens = fake_http(200, json!({"access_token": "t", "expires_in": 3600})).await;
         let decoder = fake_http(200, answer).await;
+        let cloudflare = fake_http(
+            200,
+            json!({
+                "success": true,
+                "hostname": "votidien.example",
+                "action": "connexion",
+                "cdata": "nonce",
+            }),
+        )
+        .await;
         RealAttestation {
             apple_app_id: APP_ID.to_owned(),
             play_integrity: PlayIntegrity::new(
@@ -185,7 +214,46 @@ mod tests {
                 },
             )
             .unwrap(),
+            turnstile: Turnstile::new(
+                reqwest::Client::new(),
+                HiddenText::new("secret".to_owned()),
+                "votidien.example".to_owned(),
+                cloudflare.url,
+            ),
         }
+    }
+
+    #[test]
+    fn only_a_web_proof_opens_a_web_session() {
+        let apple = DeviceProof::Apple {
+            key_id: String::new(),
+            attestation: String::new(),
+        };
+        let google = DeviceProof::Google {
+            token: String::new(),
+        };
+        let web = DeviceProof::Web {
+            ticket: String::new(),
+        };
+
+        assert_eq!(apple.channel(), Channel::App);
+        assert_eq!(google.channel(), Channel::App);
+        assert_eq!(web.channel(), Channel::Web);
+    }
+
+    #[tokio::test]
+    async fn a_web_proof_goes_to_turnstile() {
+        let verifier = real_attestation(json!({})).await;
+        let proof = DeviceProof::Web {
+            ticket: "ticket".to_owned(),
+        };
+        let now: Timestamp = "2027-01-12T12:00:00Z".parse().unwrap();
+
+        assert_eq!(verifier.verify(&proof, "nonce", now).await, Ok(()));
+        assert_eq!(
+            verifier.verify(&proof, "another", now).await,
+            Err(AuthFailure::InvalidProof)
+        );
     }
 
     #[tokio::test]

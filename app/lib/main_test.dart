@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:votidien/app.dart';
 import 'package:votidien/data/services/device_proof_service.dart';
 import 'package:votidien/data/services/identity_service.dart';
+import 'package:votidien/data/services/web_sign_in_service.dart';
 import 'package:votidien/domain/models/sign_in_provider.dart';
+import 'package:web_sign_in/web_sign_in.dart' as browser;
 
 const _localUrl = String.fromEnvironment(
   'LOCAL_URL',
@@ -37,18 +40,55 @@ class LocalDeviceProof implements DeviceProofService {
   }
 }
 
+/// Stands for Google and Apple on the voting page: the button of Apple answers
+/// with the name of the account, and the own button of Google is not there.
+/// The check of Cloudflare is real, with a key that it gives for trials.
+WebSignInService localWebSignIn(
+  String voter, {
+  ScriptLoader loadScript = browser.loadScript,
+}) {
+  return WebSignInService(
+    appleClientId: 'local',
+    appleReturnUrl: Uri.parse('http://localhost:8080/voter/'),
+    loadScript: (url) async {
+      if (url == googleScript) throw StateError('Not in a local trial');
+      if (url == turnstileScript) await loadScript(url);
+    },
+    askAppleToken: ({
+      required clientId,
+      required returnUrl,
+      required nonce,
+    }) async => voter,
+  );
+}
+
+const _voter = String.fromEnvironment('LOCAL_VOTER', defaultValue: '1');
+
 void main() {
   final url = Uri.parse(_localUrl);
+  if (kIsWeb) {
+    runApp(
+      VotingSite(
+        repositories: VotingSiteRepositories.connect(
+          // Through the website, as in production.
+          filesUrl: Uri.base.resolve('/'),
+          apiUrl: url,
+          signIn: localWebSignIn(_voter),
+          googleClientId: 'local',
+          // A key of Cloudflare that always lets through.
+          turnstileSiteKey: '1x00000000000000000000AA',
+        ),
+      ),
+    );
+    return;
+  }
+
   runApp(
     App(
       repositories: Repositories.connect(
         filesUrl: url,
         apiUrl: url,
-        identities: const [
-          LocalIdentity(
-            String.fromEnvironment('LOCAL_VOTER', defaultValue: '1'),
-          ),
-        ],
+        identities: const [LocalIdentity(_voter)],
         deviceProof: const LocalDeviceProof(),
       ),
     ),

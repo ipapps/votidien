@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:votidien/data/services/web_sign_in_service.dart';
 import 'package:votidien/domain/models/sign_in_provider.dart';
 import 'package:votidien/main_test.dart' as local;
 import 'package:votidien/ui/features/home/views/home_page.dart';
@@ -18,6 +19,18 @@ void main() {
       'platform': 'android',
       'token': 'local',
     });
+  });
+
+  test('the local sign-in only loads the check, and needs no window', () async {
+    final loaded = <String>[];
+    final service = local.localWebSignIn(
+      '7',
+      loadScript: (url) async => loaded.add(url),
+    );
+
+    expect(await service.prepare(), [SignInProvider.apple]);
+    expect(loaded, [turnstileScript]);
+    expect(await service.requestAppleToken('abc'), '7');
   });
 
   testWidgets('the local entry point starts the app', (tester) async {

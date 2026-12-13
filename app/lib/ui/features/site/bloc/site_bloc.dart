@@ -6,10 +6,12 @@ import 'package:equatable/equatable.dart';
 import 'package:votidien/data/repositories/candidate_repository.dart';
 import 'package:votidien/data/repositories/results_repository.dart';
 import 'package:votidien/data/repositories/today_repository.dart';
+import 'package:votidien/data/repositories/vote_repository.dart';
 import 'package:votidien/domain/models/app_failures.dart';
 import 'package:votidien/domain/models/candidate.dart';
 import 'package:votidien/domain/models/results.dart';
 import 'package:votidien/domain/models/today.dart';
+import 'package:votidien/domain/use_cases/count_own_vote.dart';
 
 part 'site_event.dart';
 part 'site_state.dart';
@@ -28,8 +30,9 @@ const _closingSpread = 7;
 const _waitingSeconds = 5;
 const _waitingSpread = 5;
 
-/// The home screen of the app, read only: the public files and nothing else.
-/// It keeps the rhythm of the home screen.
+/// The home screen of the app, for a browser. It keeps the rhythm of the home
+/// screen. The live view only reads the public files; the voting page also
+/// asks the voting server what its visitor has done today.
 class SiteBloc extends Bloc<SiteEvent, SiteState> {
   SiteBloc({
     required this._todayRepository,
@@ -38,7 +41,9 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
     required Stream<void> ticks,
     required this._now,
     required this._random,
-  }) : super(const SiteLoading()) {
+    this._voteRepository,
+  }) : _voting = _voteRepository == null ? SiteVoting.none : SiteVoting.open,
+       super(const SiteLoading()) {
     on<SiteRefreshed>(_onRefreshed);
     on<SiteTicked>(_onTicked);
     _ticks = ticks.listen((_) => add(const SiteTicked()));
@@ -49,12 +54,19 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
   final CandidateRepository _candidateRepository;
   final DateTime Function() _now;
   final Random _random;
+
+  /// Null for the live view, which does not vote.
+  final BallotRepository? _voteRepository;
   late final StreamSubscription<void> _ticks;
 
   DateTime? _nextRefresh;
   Closure? _knownClosure;
   DayResult? _latest;
   List<DayResult> _history = const [];
+  SiteVoting _voting;
+  MyDay? _myDay;
+  String? _myDayRead;
+  final _countOwnVote = CountOwnVote();
 
   @override
   Future<void> close() async {
@@ -67,6 +79,7 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
     Emitter<SiteState> emit,
   ) async {
     if (state is! SiteLoaded) emit(const SiteLoading());
+    _myDayRead = null;
     await _load(emit);
   }
 
@@ -83,9 +96,21 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
       final readAt = _now();
       final candidates = await _candidateRepository.getCandidatesById();
       final latest = await _latestResult(today.lastClosure);
-      final live = today.openRound == null
-          ? null
-          : await _todayRepository.getLive();
+      final round = today.openRound?.round;
+      final votedBefore = _hasVoted(round);
+      final shownBefore = switch (state) {
+        SiteLoaded(:final live?) when live.round == round => live.voters,
+        _ => null,
+      };
+      final fetched = round == null ? null : await _todayRepository.getLive();
+      await _readMyDay(today);
+      final live = _countOwnVote(
+        fetched,
+        today.day,
+        votedBefore: votedBefore,
+        votedNow: _hasVoted(round),
+        shownBefore: shownBefore,
+      );
       final deadline = today.deadline(readAt);
       emit(
         SiteLoaded(
@@ -95,6 +120,8 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
           latest: latest,
           candidates: candidates,
           history: _history,
+          voting: _voting,
+          myDay: _myDay,
         ),
       );
       _planNextRefresh(today, deadline);
@@ -119,6 +146,27 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
     _history = history;
     if (latest?.roundNumber(closure.round) != null) _knownClosure = closure;
     return _latest;
+  }
+
+  bool _hasVoted(int? round) =>
+      round != null && (_myDay?.hasVoted(round) ?? false);
+
+  /// Read once a day and each time the page comes back, as in the app. When
+  /// the server does not answer, the page keeps what it knew.
+  Future<void> _readMyDay(Today today) async {
+    final votes = _voteRepository;
+    if (votes == null || today.openRound == null) return;
+    if (today.day == _myDayRead) return;
+    try {
+      _myDay = await votes.getMyDay();
+      _voting = SiteVoting.open;
+    } on WebVoteClosed {
+      _myDay = null;
+      _voting = SiteVoting.closed;
+    } on VoteUnavailable {
+      return;
+    }
+    _myDayRead = today.day;
   }
 
   void _planNextRefresh(Today today, DateTime? deadline) {

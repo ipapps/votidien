@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:votidien/ui/core/ballot_ceremony.dart';
 import 'package:votidien/ui/core/baro_button.dart';
 import 'package:votidien/ui/core/french_format.dart';
+import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/core/theme.dart';
 
 /// The moment of the vote: the whole screen turns blue, and the ballot goes
@@ -33,48 +34,50 @@ class VotedView extends StatelessWidget {
       child: ColoredBox(
         color: baroBlue,
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Expanded(child: BallotCeremony(name: ballotName)),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Résultats à ${hourText(closesAt)}',
-                        style: displayStyle(28, color: baroWhite),
-                      ),
-                      if (renewing) ...[
-                        const SizedBox(height: 16),
+          child: PageColumn(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Expanded(child: BallotCeremony(name: ballotName)),
+                        const SizedBox(height: 12),
                         Text(
-                          'Votre vote sera reconduit pendant 7 jours. '
-                          'Chaque nouveau vote relance ces 7 jours.',
-                          textAlign: TextAlign.center,
-                          style: bodyStyle(15, color: baroWhite),
+                          'Résultats à ${hourText(closesAt)}',
+                          style: displayStyle(28, color: baroWhite),
                         ),
+                        if (renewing) ...[
+                          const SizedBox(height: 16),
+                          Text(
+                            'Votre vote sera reconduit pendant 7 jours. '
+                            'Chaque nouveau vote relance ces 7 jours.',
+                            textAlign: TextAlign.center,
+                            style: bodyStyle(15, color: baroWhite),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 32),
-                if (offersReminders) ...[
+                  const SizedBox(height: 32),
+                  if (offersReminders) ...[
+                    BaroButton(
+                      label: 'Me prévenir à chaque rendez-vous',
+                      inverted: true,
+                      onPressed: onReminders,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   BaroButton(
-                    label: 'Me prévenir à chaque rendez-vous',
+                    label: "Retour à l'accueil",
                     inverted: true,
-                    onPressed: onReminders,
+                    secondary: offersReminders,
+                    onPressed: () => context.pop(),
                   ),
-                  const SizedBox(height: 12),
                 ],
-                BaroButton(
-                  label: "Retour à l'accueil",
-                  inverted: true,
-                  secondary: offersReminders,
-                  onPressed: () => context.pop(),
-                ),
-              ],
+              ),
             ),
           ),
         ),

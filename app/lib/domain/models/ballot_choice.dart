@@ -4,6 +4,12 @@ import 'package:equatable/equatable.dart';
 /// voters but for nobody.
 sealed class BallotChoice extends Equatable {
   const BallotChoice();
+
+  /// As the server writes it: a blank vote names nobody.
+  String? get candidateIdOrNull => switch (this) {
+    CandidateChoice(:final candidateId) => candidateId,
+    BlankChoice() => null,
+  };
 }
 
 final class CandidateChoice extends BallotChoice {

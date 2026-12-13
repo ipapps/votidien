@@ -24,21 +24,31 @@ header {
   border-radius: 0 0 32px 32px;
 }
 
-header > *,
+/* Both columns are 512 pixels wide: main holds its padding. */
+header > * {
+  max-width: 512px;
+}
+
 main {
   max-width: 560px;
+}
+
+header > *,
+main {
   margin-left: auto;
   margin-right: auto;
 }
 
 .brand {
-  margin: 0 0 8px;
+  margin-top: 0;
+  margin-bottom: 8px;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
 
 h1 {
-  margin: 0;
+  margin-top: 0;
+  margin-bottom: 0;
   font-size: 36px;
   line-height: 1.15;
 }
@@ -86,6 +96,35 @@ button:disabled {
 button:focus-visible {
   outline: 3px solid var(--line);
   outline-offset: 2px;
+}
+
+/* Both ways to sign in have the size of the button that Google draws. */
+#sign-in {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+#google {
+  height: 40px;
+}
+
+#apple {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 400px;
+  min-height: 40px;
+  border-radius: 20px;
+  background: #000000;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#sign-in[hidden],
+#apple[hidden] {
+  display: none;
 }
 
 #status {

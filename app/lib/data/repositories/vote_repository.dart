@@ -8,9 +8,43 @@ import 'package:votidien/domain/models/app_failures.dart';
 import 'package:votidien/domain/models/ballot_choice.dart';
 import 'package:votidien/domain/models/today.dart';
 
+/// What the ballot needs, in the app and on the website.
+abstract interface class BallotRepository {
+  /// What the voter has done today, or null without a session.
+  ///
+  /// Throws [VoteUnavailable] if the server cannot answer, and
+  /// [WebVoteClosed] on the website alone.
+  Future<MyDay?> getMyDay();
+
+  /// Throws [SessionRequired], [VoteRefused] or [VoteUnavailable], and
+  /// [WebVoteClosed] on the website alone.
+  Future<void> vote({
+    required String day,
+    required int round,
+    required BallotChoice choice,
+    required bool renew,
+  });
+
+  /// The choice made here for this round today.
+  Future<BallotChoice?> getChoice({required String day, required int round});
+
+  /// The last choice made here for this round, whatever its day.
+  Future<BallotChoice?> getLastChoice({required int round});
+}
+
+/// What a refused vote means for the ballot.
+Exception voteFailureOf(VoteApiException error) {
+  return switch (error.statusCode) {
+    HttpStatus.conflict => const VoteRefused(VoteRefusal.alreadyVoted),
+    HttpStatus.forbidden => const VoteRefused(VoteRefusal.roundClosed),
+    HttpStatus.badRequest => const VoteRefused(VoteRefusal.notAllowed),
+    _ => const VoteUnavailable(),
+  };
+}
+
 String _choiceKey(int round) => 'choice_round_$round';
 
-class VoteRepository {
+class VoteRepository implements BallotRepository {
   VoteRepository({
     required this._session,
     required this._apiClient,
@@ -40,9 +74,7 @@ class VoteRepository {
     }
   }
 
-  /// What the voter has done today, or null without a session.
-  ///
-  /// Throws [VoteUnavailable] if the server cannot answer.
+  @override
   Future<MyDay?> getMyDay() async {
     try {
       return await _withSession(
@@ -55,7 +87,7 @@ class VoteRepository {
     }
   }
 
-  /// Throws [SessionRequired], [VoteRefused] or [VoteUnavailable].
+  @override
   Future<void> vote({
     required String day,
     required int round,
@@ -67,20 +99,12 @@ class VoteRepository {
         (token) => _apiClient.vote(
           token: token,
           round: round,
-          candidateId: switch (choice) {
-            CandidateChoice(:final candidateId) => candidateId,
-            BlankChoice() => null,
-          },
+          candidateId: choice.candidateIdOrNull,
           renew: renew,
         ),
       );
     } on VoteApiException catch (error) {
-      throw switch (error.statusCode) {
-        HttpStatus.conflict => const VoteRefused(VoteRefusal.alreadyVoted),
-        HttpStatus.forbidden => const VoteRefused(VoteRefusal.roundClosed),
-        HttpStatus.badRequest => const VoteRefused(VoteRefusal.notAllowed),
-        _ => const VoteUnavailable(),
-      };
+      throw voteFailureOf(error);
     } on SessionRequired {
       rethrow;
     } on Exception {
@@ -98,8 +122,9 @@ class VoteRepository {
     );
   }
 
-  /// The choice made on this phone for this round today. Each round keeps a
-  /// single value, overwritten at every vote: no journey is ever stored here.
+  /// Each round keeps a single value, overwritten at every vote: no journey
+  /// is ever stored on this phone.
+  @override
   Future<BallotChoice?> getChoice({
     required String day,
     required int round,
@@ -110,8 +135,8 @@ class VoteRepository {
     );
   }
 
-  /// The last choice made on this phone for this round, whatever its day, so
-  /// the ballot can offer it first. Unreadable, it is simply not offered.
+  /// The ballot offers it first. Unreadable, it is simply not offered.
+  @override
   Future<BallotChoice?> getLastChoice({required int round}) async {
     try {
       return _decode(await _store.read(_choiceKey(round)), keep: (_) => true);

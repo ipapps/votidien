@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:votidien/domain/models/today.dart';
+import 'package:votidien/ui/core/baro_button.dart';
 import 'package:votidien/ui/core/countdown.dart';
 import 'package:votidien/ui/core/french_format.dart';
 import 'package:votidien/ui/core/pills.dart';
 import 'package:votidien/ui/core/theme.dart';
+import 'package:votidien/ui/core/vote_action.dart';
+import 'package:votidien/ui/core/web_closed_view.dart';
 import 'package:votidien/ui/features/site/bloc/site_bloc.dart';
 
 /// The name of the site, then the state of the day, as on the home screen of
-/// the app but without the way to vote.
+/// the app. Only the voting page adds what the visitor has to do.
 class SitePanel extends StatelessWidget {
   const SitePanel({required this.state, super.key});
 
@@ -132,6 +138,38 @@ class _OpenVote extends StatelessWidget {
                     ),
             ),
           ],
+        ),
+        if (state.voting != SiteVoting.none) ...[
+          const SizedBox(height: 24),
+          if (state.voting == SiteVoting.closed)
+            const _ClosedOnWeb()
+          else
+            VoteAction(
+              open: open,
+              myDay: state.myDay,
+              onVote: () => unawaited(context.push('/vote')),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The round is open, but not from a browser.
+class _ClosedOnWeb extends StatelessWidget {
+  const _ClosedOnWeb();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
+      children: [
+        Text(webClosedText, style: bodyStyle(15, color: baroWhite)),
+        const BaroButton(
+          label: "Voter dans l'application",
+          inverted: true,
+          onPressed: openStores,
         ),
       ],
     );

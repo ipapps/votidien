@@ -15,13 +15,24 @@ use domain::{
 use jiff::{Timestamp, civil::Date};
 use sqlx::PgPool;
 
-/// A vote sent by the app, for a candidate or blank.
+/// What a vote does to the renewal of its voter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Renewing {
+    /// The box is ticked: seven days start again.
+    Start,
+    /// The box is there and unticked: a running renewal stops.
+    Stop,
+    /// The website has no such box, so a renewal of the app goes on untouched.
+    Untouched,
+}
+
+/// A vote for a candidate or blank, from the app or the website.
 #[derive(Debug, Clone)]
 pub struct VoteRequest {
     pub voter: VoterKey,
     pub round: Round,
     pub choice: Choice,
-    pub renew: bool,
+    pub renewing: Renewing,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -88,10 +99,11 @@ async fn follow_renewal(
 ) -> Result<(), sqlx::Error> {
     let (voter, choice) = (&request.voter, &request.choice);
     let ends_on = renewal_ends_on(day);
-    match (request.renew, request.round) {
-        (false, _) => clear_renewal(pool, voter).await,
-        (true, Round::First) => set_renewal(pool, voter, choice, ends_on).await,
-        (true, Round::Second) => {
+    match (request.renewing, request.round) {
+        (Renewing::Untouched, _) => Ok(()),
+        (Renewing::Stop, _) => clear_renewal(pool, voter).await,
+        (Renewing::Start, Round::First) => set_renewal(pool, voter, choice, ends_on).await,
+        (Renewing::Start, Round::Second) => {
             drop_finished_renewal(pool, voter, day).await?;
             start_renewal(pool, voter, choice, ends_on).await
         }
@@ -117,7 +129,7 @@ pub(crate) async fn duel_of(
 
 #[cfg(test)]
 mod tests {
-    use super::{VoteError, VoteRequest, cast_vote};
+    use super::{Renewing, VoteError, VoteRequest, cast_vote};
     use crate::testing::{
         add_candidate, add_voter, calendar, choice, date, id, paris, renewal_of, votes_in,
     };
@@ -145,12 +157,20 @@ mod tests {
         paris(month, day, hour)
     }
 
+    const fn ticked(renew: bool) -> Renewing {
+        if renew {
+            Renewing::Start
+        } else {
+            Renewing::Stop
+        }
+    }
+
     fn request(voter: &VoterKey, round: Round, candidate: &str, renew: bool) -> VoteRequest {
         VoteRequest {
             voter: voter.clone(),
             round,
             choice: choice(candidate),
-            renew,
+            renewing: ticked(renew),
         }
     }
 
@@ -159,7 +179,7 @@ mod tests {
             voter: voter.clone(),
             round,
             choice: Choice::Blank,
-            renew,
+            renewing: ticked(renew),
         }
     }
 
@@ -415,6 +435,34 @@ mod tests {
             renewal_of(&pool, &key).await,
             Some((choice("b"), date(1, 19)))
         );
+    }
+
+    #[sqlx::test(migrator = "data::MIGRATOR")]
+    async fn a_vote_from_the_website_leaves_the_renewal_as_it_is(pool: PgPool) {
+        let key = setup(&pool).await;
+        fix_duel(&pool).await;
+        set_renewal(&pool, &key, &choice("a"), date(1, 15))
+            .await
+            .unwrap();
+
+        for (moment, round) in [
+            (paris(1, 13, 10), Round::First),
+            (at(IN_SECOND_ROUND), Round::Second),
+        ] {
+            let ballot = VoteRequest {
+                renewing: Renewing::Untouched,
+                ..request(&key, round, "b", false)
+            };
+
+            assert_eq!(
+                vote(&pool, moment, &ballot).await.unwrap(),
+                Recorded::Accepted
+            );
+            assert_eq!(
+                renewal_of(&pool, &key).await,
+                Some((choice("a"), date(1, 15)))
+            );
+        }
     }
 
     #[sqlx::test(migrator = "data::MIGRATOR")]

@@ -15,11 +15,14 @@ const REFRESH_INTERVAL: Duration = Duration::from_secs(60);
 /// Checks an identity token and returns the account's `sub`.
 #[async_trait]
 pub trait IdTokens: Send + Sync {
+    /// For a token that the app asked for. One asked by a web page is refused:
+    /// it would let a browser pass for a phone.
     async fn subject(&self, provider: Provider, token: &str) -> Result<String, AuthFailure>;
 
-    /// The same check, for a token that must also carry `nonce`. It was asked
-    /// for this one request, so a stolen token cannot be replayed.
-    async fn subject_with_nonce(
+    /// The same check, for a token that one of our web pages asked for, and
+    /// that must carry `nonce`. It was asked for this one request, so a stolen
+    /// token cannot be replayed.
+    async fn web_subject(
         &self,
         provider: Provider,
         token: &str,
@@ -27,13 +30,22 @@ pub trait IdTokens: Send + Sync {
     ) -> Result<String, AuthFailure>;
 }
 
-/// Only the `sub` and the `nonce` are read: the email, name and photo are
-/// never parsed.
+/// Only the `sub`, the `nonce` and the client that asked are read: the email,
+/// name and photo are never parsed.
 #[derive(Debug, Deserialize)]
 struct Claims {
     sub: String,
     #[serde(default)]
     nonce: Option<String>,
+    #[serde(default)]
+    azp: Option<String>,
+}
+
+/// The clients of our web pages, as Google and Apple know them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebClients {
+    pub google: String,
+    pub apple: String,
 }
 
 /// What is expected from one provider.
@@ -98,25 +110,41 @@ pub struct JwksVerifier {
     client: reqwest::Client,
     google: ProviderKeys,
     apple: ProviderKeys,
+    web: WebClients,
 }
 
 impl JwksVerifier {
     #[must_use]
-    pub fn new(client: reqwest::Client, google: ProviderSettings, apple: ProviderSettings) -> Self {
+    pub fn new(
+        client: reqwest::Client,
+        google: ProviderSettings,
+        apple: ProviderSettings,
+        web: WebClients,
+    ) -> Self {
         Self {
             client,
             google: ProviderKeys::new(google),
             apple: ProviderKeys::new(apple),
+            web,
         }
     }
 }
 
 impl JwksVerifier {
-    async fn claims(&self, provider: Provider, token: &str) -> Result<Claims, AuthFailure> {
-        let keys = match provider {
+    const fn keys(&self, provider: Provider) -> &ProviderKeys {
+        match provider {
             Provider::Google => &self.google,
             Provider::Apple => &self.apple,
-        };
+        }
+    }
+
+    async fn claims(
+        &self,
+        provider: Provider,
+        token: &str,
+        audiences: &[String],
+    ) -> Result<Claims, AuthFailure> {
+        let keys = self.keys(provider);
         let header = decode_header(token).map_err(|_| AuthFailure::InvalidToken)?;
         if !matches!(header.alg, Algorithm::RS256 | Algorithm::ES256) {
             return Err(AuthFailure::InvalidToken);
@@ -128,7 +156,7 @@ impl JwksVerifier {
         validation.leeway = LEEWAY_SECONDS;
         validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
         validation.set_issuer(&keys.settings.issuers);
-        validation.set_audience(&keys.settings.audiences);
+        validation.set_audience(audiences);
 
         let claims = decode::<Claims>(token, &key, &validation)
             .map_err(|_| AuthFailure::InvalidToken)?
@@ -143,17 +171,39 @@ impl JwksVerifier {
 #[async_trait]
 impl IdTokens for JwksVerifier {
     async fn subject(&self, provider: Provider, token: &str) -> Result<String, AuthFailure> {
-        Ok(self.claims(provider, token).await?.sub)
+        let audiences = &self.keys(provider).settings.audiences;
+        let claims = self.claims(provider, token, audiences).await?;
+        // The app and the pages share an audience at Google, so the client that
+        // asked has to be named. Apple gives each its own audience.
+        let asked_by_the_app = match provider {
+            Provider::Google => claims.azp.is_some_and(|client| client != self.web.google),
+            Provider::Apple => true,
+        };
+        if asked_by_the_app {
+            Ok(claims.sub)
+        } else {
+            Err(AuthFailure::InvalidToken)
+        }
     }
 
-    async fn subject_with_nonce(
+    async fn web_subject(
         &self,
         provider: Provider,
         token: &str,
         nonce: &str,
     ) -> Result<String, AuthFailure> {
-        let claims = self.claims(provider, token).await?;
-        if claims.nonce.as_deref() == Some(nonce) {
+        let client = match provider {
+            Provider::Google => &self.web.google,
+            Provider::Apple => &self.web.apple,
+        };
+        let claims = self
+            .claims(provider, token, std::slice::from_ref(client))
+            .await?;
+        let asked_by_a_page = match provider {
+            Provider::Google => claims.azp.as_ref() == Some(client),
+            Provider::Apple => true,
+        };
+        if asked_by_a_page && claims.nonce.as_deref() == Some(nonce) {
             Ok(claims.sub)
         } else {
             Err(AuthFailure::InvalidToken)
@@ -163,7 +213,7 @@ impl IdTokens for JwksVerifier {
 
 #[cfg(test)]
 mod tests {
-    use super::{IdTokens, JwksVerifier, ProviderSettings};
+    use super::{IdTokens, JwksVerifier, ProviderSettings, WebClients};
     use crate::{
         auth::AuthFailure,
         testing::{fake_http, jwks_json, rsa_key, signed_token},
@@ -182,7 +232,13 @@ mod tests {
     }
 
     fn claims(issuer: &str, audience: &str) -> Value {
-        json!({"iss": issuer, "aud": audience, "sub": "12345", "exp": expires(3600)})
+        json!({
+            "iss": issuer,
+            "aud": audience,
+            "azp": "android-client",
+            "sub": "12345",
+            "exp": expires(3600),
+        })
     }
 
     fn settings(url: &str, issuer: &str, audience: &str) -> ProviderSettings {
@@ -193,12 +249,20 @@ mod tests {
         }
     }
 
+    fn web_clients() -> WebClients {
+        WebClients {
+            google: "web-client".to_owned(),
+            apple: "dev.ipapps.votidien.web".to_owned(),
+        }
+    }
+
     async fn verifier() -> (JwksVerifier, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
         let server = fake_http(200, jwks_json()).await;
         let verifier = JwksVerifier::new(
             reqwest::Client::new(),
             settings(&server.url, GOOGLE, "web-client"),
             settings(&server.url, APPLE, "dev.ipapps.votidien"),
+            web_clients(),
         );
         (verifier, server.calls)
     }
@@ -218,51 +282,103 @@ mod tests {
         );
     }
 
-    async fn subject_with_nonce(claims: &Value, nonce: &str) -> Result<String, AuthFailure> {
+    /// A token that the voting page asked for, with the nonce `challenge`.
+    fn page_claims(provider: Provider) -> Value {
+        let mut asked = match provider {
+            Provider::Google => claims(GOOGLE, "web-client"),
+            Provider::Apple => claims(APPLE, "dev.ipapps.votidien.web"),
+        };
+        asked["nonce"] = json!("challenge");
+        if provider == Provider::Google {
+            asked["azp"] = json!("web-client");
+        }
+        asked
+    }
+
+    async fn web_subject(provider: Provider, claims: &Value) -> Result<String, AuthFailure> {
         let (verifier, _) = verifier().await;
         verifier
-            .subject_with_nonce(Provider::Google, &signed_token(claims), nonce)
+            .web_subject(provider, &signed_token(claims), "challenge")
             .await
     }
 
     #[tokio::test]
-    async fn a_token_with_the_expected_nonce_gives_its_subject() {
-        let mut asked = claims(GOOGLE, "web-client");
-        asked["nonce"] = json!("challenge");
-
-        assert_eq!(
-            subject_with_nonce(&asked, "challenge").await.unwrap(),
-            "12345"
-        );
+    async fn a_token_asked_by_a_page_gives_its_subject() {
+        for provider in [Provider::Google, Provider::Apple] {
+            assert_eq!(
+                web_subject(provider, &page_claims(provider)).await.unwrap(),
+                "12345"
+            );
+        }
     }
 
     #[tokio::test]
-    async fn a_token_with_another_nonce_is_refused() {
-        let mut asked = claims(GOOGLE, "web-client");
-        asked["nonce"] = json!("another");
+    async fn a_page_token_with_another_nonce_or_none_is_refused() {
+        for provider in [Provider::Google, Provider::Apple] {
+            for nonce in [json!("another"), Value::Null] {
+                let mut asked = page_claims(provider);
+                asked["nonce"] = nonce;
+
+                assert_eq!(
+                    web_subject(provider, &asked).await,
+                    Err(AuthFailure::InvalidToken)
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_google_token_asked_by_the_app_is_refused_on_the_web() {
+        for asker in [json!("android-client"), Value::Null] {
+            let mut asked = page_claims(Provider::Google);
+            asked["azp"] = asker;
+
+            assert_eq!(
+                web_subject(Provider::Google, &asked).await,
+                Err(AuthFailure::InvalidToken)
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_google_token_asked_by_a_page_or_by_nobody_is_refused_in_the_app() {
+        for asker in [json!("web-client"), Value::Null] {
+            let mut asked = claims(GOOGLE, "web-client");
+            asked["azp"] = asker;
+
+            assert_eq!(subject(&asked).await, Err(AuthFailure::InvalidToken));
+        }
+    }
+
+    #[tokio::test]
+    async fn an_apple_token_of_the_app_is_refused_on_the_web() {
+        let mut asked = page_claims(Provider::Apple);
+        asked["aud"] = json!("dev.ipapps.votidien");
 
         assert_eq!(
-            subject_with_nonce(&asked, "challenge").await,
+            web_subject(Provider::Apple, &asked).await,
             Err(AuthFailure::InvalidToken)
         );
     }
 
     #[tokio::test]
-    async fn a_token_without_a_nonce_is_refused_where_one_is_expected() {
+    async fn an_apple_token_of_a_page_is_refused_in_the_app() {
+        let (verifier, _) = verifier().await;
+        let token = signed_token(&page_claims(Provider::Apple));
+
         assert_eq!(
-            subject_with_nonce(&claims(GOOGLE, "web-client"), "challenge").await,
+            verifier.subject(Provider::Apple, &token).await,
             Err(AuthFailure::InvalidToken)
         );
     }
 
     #[tokio::test]
     async fn a_nonce_does_not_excuse_an_invalid_token() {
-        let mut expired = claims(GOOGLE, "web-client");
-        expired["nonce"] = json!("challenge");
+        let mut expired = page_claims(Provider::Google);
         expired["exp"] = json!(expires(-60));
 
         assert_eq!(
-            subject_with_nonce(&expired, "challenge").await,
+            web_subject(Provider::Google, &expired).await,
             Err(AuthFailure::InvalidToken)
         );
     }
@@ -423,6 +539,7 @@ mod tests {
             reqwest::Client::new(),
             settings(&server.url, GOOGLE, "web-client"),
             settings(&server.url, APPLE, "dev.ipapps.votidien"),
+            web_clients(),
         );
 
         assert_eq!(
@@ -442,6 +559,7 @@ mod tests {
             reqwest::Client::new(),
             settings("http://127.0.0.1:1/keys", GOOGLE, "web-client"),
             settings("http://127.0.0.1:1/keys", APPLE, "dev.ipapps.votidien"),
+            web_clients(),
         );
 
         assert_eq!(
@@ -462,6 +580,7 @@ mod tests {
             reqwest::Client::new(),
             settings(&server.url, GOOGLE, "web-client"),
             settings(&server.url, APPLE, "dev.ipapps.votidien"),
+            web_clients(),
         );
 
         assert_eq!(

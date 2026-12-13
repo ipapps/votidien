@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT web_open FROM app_settings",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "web_open",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "app_settings",
+            "name": "web_open"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "42ffa32fccdadb9249affcab3ed53e9149b060effe37bc463e498d9cf42afb6e"
+}

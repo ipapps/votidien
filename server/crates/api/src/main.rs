@@ -8,6 +8,7 @@ use api::{
         identity::JwksVerifier,
         play_integrity::{PlayEndpoints, PlayIntegrity},
         session::Sessions,
+        turnstile::{SITEVERIFY_URL, Turnstile},
     },
     backoffice::{BackOffice, backoffice_router},
     closing::close_due_rounds,
@@ -75,16 +76,29 @@ async fn main() -> Result<(), StartError> {
         config.play_service_key.as_str(),
         PlayEndpoints::google(&config.android_package),
     )?;
+    let turnstile = Turnstile::new(
+        client.clone(),
+        config.turnstile_secret,
+        config.web_host,
+        SITEVERIFY_URL.to_owned(),
+    );
     let state = AppState {
         pool,
         calendar: config.calendar,
         clock: Arc::new(SystemClock),
         sessions: Arc::new(Sessions::new(&config.session_secret)),
-        id_tokens: Arc::new(JwksVerifier::new(client, config.google, config.apple)),
-        google_web_client_id: Arc::from(config.google_web_client_id),
+        web_clients: Arc::new(config.web_clients.clone()),
+        id_tokens: Arc::new(JwksVerifier::new(
+            client,
+            config.google,
+            config.apple,
+            config.web_clients,
+        )),
+        web_origin: config.web_origin,
         attestation: Arc::new(RealAttestation {
             apple_app_id: config.apple_app_id,
             play_integrity,
+            turnstile,
         }),
         limits: Arc::new(Limits::new()),
         heartbeat,

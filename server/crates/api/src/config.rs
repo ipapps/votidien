@@ -1,4 +1,5 @@
-use crate::auth::identity::ProviderSettings;
+use crate::auth::identity::{ProviderSettings, WebClients};
+use axum::http::HeaderValue;
 use domain::{
     calendar::{Calendar, Hours},
     identity::Secret,
@@ -15,6 +16,11 @@ const DEFAULT_PUBLIC_DIR: &str = "/srv/public";
 pub struct HiddenText(String);
 
 impl HiddenText {
+    #[must_use]
+    pub const fn new(text: String) -> Self {
+        Self(text)
+    }
+
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -38,9 +44,15 @@ pub struct Config {
     pub voter_secret: Secret,
     pub session_secret: Secret,
     pub google: ProviderSettings,
-    /// The OAuth client of the deletion page, also one of `google.audiences`.
-    pub google_web_client_id: String,
     pub apple: ProviderSettings,
+    /// The clients of the voting page and of the deletion page. The one of
+    /// Google is also one of `google.audiences`.
+    pub web_clients: WebClients,
+    /// The host of the website, which its Turnstile tickets must name.
+    pub web_host: String,
+    /// The website as a browser names it when its page calls this server.
+    pub web_origin: HeaderValue,
+    pub turnstile_secret: HiddenText,
     pub apple_app_id: String,
     pub android_package: String,
     pub play_service_email: String,
@@ -75,6 +87,9 @@ impl Config {
         if !google_audiences.contains(&google_web_client_id) {
             google_audiences.push(google_web_client_id.clone());
         }
+        let web_host = parse_client_id("PUBLIC_DOMAIN", &text("PUBLIC_DOMAIN")?)?;
+        let web_origin = HeaderValue::try_from(format!("https://{web_host}"))
+            .map_err(|_| ConfigError::Invalid("PUBLIC_DOMAIN"))?;
 
         Ok(Self {
             database_url: text("DATABASE_URL")?,
@@ -105,12 +120,18 @@ impl Config {
                 ],
                 audiences: google_audiences,
             },
-            google_web_client_id,
             apple: ProviderSettings {
                 keys_url: "https://appleid.apple.com/auth/keys".to_owned(),
                 issuers: vec!["https://appleid.apple.com".to_owned()],
                 audiences: list("APPLE_BUNDLE_IDS")?,
             },
+            web_clients: WebClients {
+                google: google_web_client_id,
+                apple: parse_client_id("APPLE_WEB_CLIENT_ID", &text("APPLE_WEB_CLIENT_ID")?)?,
+            },
+            web_host,
+            web_origin,
+            turnstile_secret: HiddenText(text("TURNSTILE_SECRET")?),
             apple_app_id: text("APPLE_APP_ID")?,
             android_package: text("ANDROID_PACKAGE")?,
             play_service_email: text("PLAY_SERVICE_EMAIL")?,
@@ -174,6 +195,9 @@ mod tests {
                 "123-page.apps.googleusercontent.com",
             ),
             ("APPLE_BUNDLE_IDS", "dev.ipapps.votidien"),
+            ("APPLE_WEB_CLIENT_ID", "dev.ipapps.votidien.web"),
+            ("PUBLIC_DOMAIN", "votidien.example"),
+            ("TURNSTILE_SECRET", "turnstile-secret"),
             ("APPLE_APP_ID", "TEAM.dev.ipapps.votidien"),
             ("ANDROID_PACKAGE", "dev.ipapps.votidien"),
             ("PLAY_SERVICE_EMAIL", "service@example.iam"),
@@ -227,9 +251,10 @@ mod tests {
             ]
         );
         assert_eq!(
-            config.google_web_client_id,
+            config.web_clients.google,
             "123-page.apps.googleusercontent.com"
         );
+        assert_eq!(config.web_clients.apple, "dev.ipapps.votidien.web");
         assert_eq!(config.apple.keys_url, "https://appleid.apple.com/auth/keys");
         assert_eq!(config.apple.issuers, ["https://appleid.apple.com"]);
         assert_eq!(config.apple.audiences, ["dev.ipapps.votidien"]);
@@ -247,6 +272,15 @@ mod tests {
     }
 
     #[test]
+    fn reads_what_the_voting_page_needs() {
+        let config = read(&variables()).unwrap();
+
+        assert_eq!(config.web_host, "votidien.example");
+        assert_eq!(config.web_origin, "https://votidien.example");
+        assert_eq!(config.turnstile_secret.as_str(), "turnstile-secret");
+    }
+
+    #[test]
     fn the_service_key_gets_its_line_breaks_back() {
         let config = read(&variables()).unwrap();
 
@@ -259,6 +293,7 @@ mod tests {
 
         assert!(!printed.contains(VOTER_SECRET));
         assert!(!printed.contains("line one"));
+        assert!(!printed.contains("turnstile-secret"));
         assert!(printed.contains("play_service_key: HiddenText(hidden)"));
     }
 
@@ -305,6 +340,8 @@ mod tests {
             "VOTER_SECRET",
             "SESSION_SECRET",
             "GOOGLE_WEB_CLIENT_ID",
+            "APPLE_WEB_CLIENT_ID",
+            "PUBLIC_DOMAIN",
         ] {
             let mut wrong = variables();
             wrong.insert(name, "not a value");
@@ -339,7 +376,7 @@ mod tests {
         let mut right = variables();
         right.insert("GOOGLE_WEB_CLIENT_ID", "A-z_0.9");
 
-        assert_eq!(read(&right).unwrap().google_web_client_id, "A-z_0.9");
+        assert_eq!(read(&right).unwrap().web_clients.google, "A-z_0.9");
     }
 
     #[test]

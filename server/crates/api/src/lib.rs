@@ -13,3 +13,4 @@ pub mod state;
 #[cfg(test)]
 mod testing;
 pub mod voting;
+pub mod web;

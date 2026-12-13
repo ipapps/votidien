@@ -1,8 +1,13 @@
 use crate::{
-    auth::{attestation::DeviceAttestation, identity::IdTokens, session::Sessions},
+    auth::{
+        attestation::DeviceAttestation,
+        identity::{IdTokens, WebClients},
+        session::Sessions,
+    },
     heartbeat::Heartbeat,
     limits::Limits,
 };
+use axum::http::HeaderValue;
 use domain::{calendar::Calendar, identity::Secret};
 use jiff::Timestamp;
 use sqlx::PgPool;
@@ -36,8 +41,10 @@ pub struct AppState {
     pub limits: Arc<Limits>,
     /// Shared with the scheduled tasks, which beat it after each good pass.
     pub heartbeat: Arc<Heartbeat>,
-    /// Shown in the deletion page, so that Google knows which client asks.
-    pub google_web_client_id: Arc<str>,
+    /// Shown in the deletion page, so that Apple and Google know who asks.
+    pub web_clients: Arc<WebClients>,
+    /// The only website whose pages may call this server.
+    pub web_origin: HeaderValue,
 }
 
 #[cfg(test)]

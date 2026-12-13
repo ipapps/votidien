@@ -53,6 +53,65 @@ void main() {
     });
   });
 
+  test('signs in from the website without reading any session', () async {
+    final client = clientReturning(http.Response('', 204));
+
+    await client.signInFromWeb(
+      provider: 'apple',
+      idToken: 'id',
+      challenge: 'abc',
+      proof: const {'platform': 'web', 'turnstile': 'ticket'},
+    );
+
+    expect(sent.url, Uri.parse('https://api.test/v1/auth'));
+    expect(sent.headers.containsKey('authorization'), isFalse);
+    expect(jsonDecode(sent.body), {
+      'provider': 'apple',
+      'idToken': 'id',
+      'challenge': 'abc',
+      'proof': {'platform': 'web', 'turnstile': 'ticket'},
+    });
+  });
+
+  // The server only lets the website send a content type.
+  test('the website never sends a session of its own', () async {
+    final client = clientReturning(
+      http.Response(
+        jsonEncode({
+          'votedRound1': false,
+          'votedRound2': false,
+          'renewing': false,
+          'renewalEndsAt': null,
+        }),
+        200,
+      ),
+    );
+
+    await client.fetchMyDay(null);
+    expect(sent.headers.containsKey('authorization'), isFalse);
+
+    await client.vote(token: null, round: 1, candidateId: 'a', renew: false);
+    expect(sent.headers.keys, ['content-type']);
+  });
+
+  test('the name of a refusal tells a closed website from the rest', () async {
+    Future<VoteApiException> refusal(String body) async {
+      final client = clientReturning(http.Response(body, 403));
+      try {
+        await client.fetchChallenge();
+      } on VoteApiException catch (error) {
+        return error;
+      }
+      throw StateError('The answer was accepted');
+    }
+
+    expect((await refusal('{"error":"web_closed"}')).isWebClosed, isTrue);
+    expect((await refusal('{"error":"round_closed"}')).isWebClosed, isFalse);
+    for (final body in ['', '<html>', '[]', '{"error":403}']) {
+      expect((await refusal(body)).code, isNull, reason: body);
+    }
+  });
+
   test('no renewal has no end', () async {
     final client = clientReturning(
       http.Response(

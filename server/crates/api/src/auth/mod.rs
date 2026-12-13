@@ -1,9 +1,11 @@
-//! Who is voting: the Google or Apple token, the device proof and the session.
+//! Who is voting: the Google or Apple token, the proof of the device or of the
+//! browser, and the session.
 
 pub mod attestation;
 pub mod identity;
 pub mod play_integrity;
 pub mod session;
+pub mod turnstile;
 
 use sha2::{Digest, Sha256};
 
@@ -18,7 +20,7 @@ pub enum AuthFailure {
     Unavailable,
 }
 
-/// The value a device proof must carry. It ties the proof to this challenge
+/// The value a proof must carry. It ties the proof to this challenge
 /// and to this identity token, so that neither can be replayed with another.
 #[must_use]
 pub fn attestation_nonce(challenge: &str, id_token: &str) -> String {

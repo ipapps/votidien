@@ -8,12 +8,20 @@ import 'package:votidien/data/models/today_api_model.dart';
 const _timeout = Duration(seconds: 15);
 
 class VoteApiException implements Exception {
-  const VoteApiException(this.statusCode);
+  const VoteApiException(this.statusCode, {this.code});
 
   final int statusCode;
+
+  /// The name that the server gives to this refusal.
+  final String? code;
+
+  bool get isWebClosed => code == 'web_closed';
 }
 
 /// Talks to the voting server. Only the sign-in and the vote go through here.
+///
+/// The app sends its session as a token. The website sends none: its session
+/// is in a cookie, which the browser adds by itself.
 class VoteApiClient {
   VoteApiClient({
     required this._baseUrl,
@@ -50,9 +58,21 @@ class VoteApiClient {
   Future<http.Response> _checked(Future<http.Response> request) async {
     final response = await request.timeout(_timeoutAfter);
     if (response.statusCode >= HttpStatus.badRequest) {
-      throw VoteApiException(response.statusCode);
+      throw VoteApiException(response.statusCode, code: _codeOf(response));
     }
     return response;
+  }
+
+  /// Null when something else than the voting server answered.
+  String? _codeOf(http.Response response) {
+    try {
+      return switch (jsonDecode(response.body)) {
+        {'error': final String code} => code,
+        _ => null,
+      };
+    } on FormatException {
+      return null;
+    }
   }
 
   Map<String, dynamic> _decode(http.Response response) {
@@ -71,7 +91,27 @@ class VoteApiClient {
     required String challenge,
     required Map<String, String> proof,
   }) async {
-    final response = await _post(
+    final response = await _postSignIn(provider, idToken, challenge, proof);
+    return _decode(response)['token'] as String;
+  }
+
+  /// The same exchange from the website: the session only comes as a cookie.
+  Future<void> signInFromWeb({
+    required String provider,
+    required String idToken,
+    required String challenge,
+    required Map<String, String> proof,
+  }) async {
+    await _postSignIn(provider, idToken, challenge, proof);
+  }
+
+  Future<http.Response> _postSignIn(
+    String provider,
+    String idToken,
+    String challenge,
+    Map<String, String> proof,
+  ) {
+    return _post(
       '/v1/auth',
       body: {
         'provider': provider,
@@ -80,10 +120,9 @@ class VoteApiClient {
         'proof': proof,
       },
     );
-    return _decode(response)['token'] as String;
   }
 
-  Future<MyDayApiModel> fetchMyDay(String token) async {
+  Future<MyDayApiModel> fetchMyDay(String? token) async {
     final response = await _checked(
       _httpClient.get(
         _baseUrl.resolve('/v1/me/today'),
@@ -95,7 +134,7 @@ class VoteApiClient {
 
   /// A null [candidateId] is a blank vote.
   Future<void> vote({
-    required String token,
+    required String? token,
     required int round,
     required String? candidateId,
     required bool renew,

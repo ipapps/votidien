@@ -8,6 +8,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:votidien/data/repositories/session_repository.dart';
 import 'package:votidien/domain/models/sign_in_provider.dart';
 import 'package:votidien/ui/core/baro_button.dart';
+import 'package:votidien/ui/core/provider_button.dart';
 import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/features/sign_in/bloc/sign_in_bloc.dart';
 import 'package:votidien/ui/features/sign_in/views/sign_in_page.dart';

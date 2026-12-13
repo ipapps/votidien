@@ -1,5 +1,6 @@
 //! The deletion page that Google Play requires, outside the app. Someone who
-//! no longer has the app signs in with Google and erases their votes.
+//! no longer has the app, or who votes on the website, signs in with Apple or
+//! Google and erases their votes.
 
 use crate::{
     routes::{ApiError, ProviderBody, SignInSlot},
@@ -24,20 +25,25 @@ use serde::Deserialize;
 const PAGE: &str = include_str!("page.html");
 const STYLE: &str = include_str!("page.css");
 const SCRIPT: &str = include_str!("page.js");
-/// Replaced by the client ID, which the configuration keeps to safe characters.
-const CLIENT_SLOT: &str = "{{GOOGLE_WEB_CLIENT_ID}}";
+/// Replaced by the client IDs, which the configuration keeps to safe characters.
+const GOOGLE_SLOT: &str = "{{GOOGLE_WEB_CLIENT_ID}}";
+const APPLE_SLOT: &str = "{{APPLE_WEB_CLIENT_ID}}";
 
-/// Only this server and the sign-in of Google: no other script, font or frame.
-/// The button of Google sets inline styles, which never run code.
+/// Only this server and the two sign-ins: no other script, font or frame.
+/// The button of Google sets inline styles and an inline logo, which never run
+/// code.
 const POLICY: &str = "default-src 'none'; \
-    script-src 'self' https://accounts.google.com/gsi/client; \
+    script-src 'self' https://accounts.google.com/gsi/client \
+    https://appleid.cdn-apple.com; \
     style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; \
     frame-src https://accounts.google.com/gsi/; \
     connect-src 'self' https://accounts.google.com/gsi/; \
-    img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 pub(crate) async fn page(State(state): State<AppState>) -> Response {
-    let html = PAGE.replace(CLIENT_SLOT, &state.google_web_client_id);
+    let html = PAGE
+        .replace(GOOGLE_SLOT, &state.web_clients.google)
+        .replace(APPLE_SLOT, &state.web_clients.apple);
     (
         [
             (CONTENT_TYPE, "text/html; charset=utf-8"),
@@ -93,7 +99,7 @@ pub(crate) async fn erase_from_web(
     let provider = Provider::from(body.provider);
     let subject = state
         .id_tokens
-        .subject_with_nonce(provider, &body.id_token, &body.challenge)
+        .web_subject(provider, &body.id_token, &body.challenge)
         .await?;
     let voter =
         derive_voter_key(&state.voter_secret, provider, &subject).ok_or(ApiError::Internal)?;
@@ -202,28 +208,32 @@ mod tests {
     }
 
     #[sqlx::test(migrator = "data::MIGRATOR")]
-    async fn the_page_names_the_app_and_its_google_client(pool: PgPool) {
+    async fn the_page_names_the_app_and_its_two_clients(pool: PgPool) {
         let request = Request::get("/suppression").body(Body::empty()).unwrap();
 
         let answer = call(&pool, request).await;
 
         assert_eq!(answer.status, StatusCode::OK);
         assert_eq!(answer.header("content-type"), "text/html; charset=utf-8");
-        assert!(answer.text.contains("data-client-id=\"page-client\""));
+        assert!(answer.text.contains("data-google=\"google-page\""));
+        assert!(answer.text.contains("data-apple=\"apple-page\""));
         assert!(!answer.text.contains("{{"));
         assert!(answer.text.contains("Votidien"));
         assert!(answer.text.contains("/suppression.js"));
     }
 
     #[sqlx::test(migrator = "data::MIGRATOR")]
-    async fn the_page_only_trusts_itself_and_the_sign_in_of_google(pool: PgPool) {
+    async fn the_page_only_trusts_itself_and_the_two_sign_ins(pool: PgPool) {
         let request = Request::get("/suppression").body(Body::empty()).unwrap();
 
         let answer = call(&pool, request).await;
 
         let policy = answer.header("content-security-policy");
         assert!(policy.starts_with("default-src 'none';"));
-        assert!(policy.contains("script-src 'self' https://accounts.google.com/gsi/client;"));
+        assert!(policy.contains(
+            "script-src 'self' https://accounts.google.com/gsi/client \
+             https://appleid.cdn-apple.com;"
+        ));
         assert!(policy.contains("frame-ancestors 'none'"));
         assert_eq!(answer.header("referrer-policy"), "no-referrer");
         assert_eq!(answer.header("x-content-type-options"), "nosniff");

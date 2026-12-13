@@ -68,6 +68,103 @@ void main() {
 
   tearDown(() => ticks.close());
 
+  group('the voting page', () {
+    late MockWebVoteRepository votes;
+
+    const notVoted = MyDay(
+      votedRound1: false,
+      votedRound2: false,
+      renewing: false,
+    );
+    const voted = MyDay(votedRound1: true, votedRound2: false, renewing: false);
+
+    Future<SiteBloc> openedToVote() async {
+      final bloc = SiteBloc(
+        todayRepository: todayRepository,
+        resultsRepository: resultsRepository,
+        candidateRepository: candidateRepository,
+        voteRepository: votes,
+        ticks: ticks.stream,
+        now: () => now,
+        random: ZeroRandom(),
+      )..add(const SiteRefreshed());
+      addTearDown(bloc.close);
+      await settle();
+      await settle();
+      return bloc;
+    }
+
+    setUp(() {
+      votes = MockWebVoteRepository();
+      when(votes.getMyDay).thenAnswer((_) async => notVoted);
+      todayIs(today(open: openRound()));
+    });
+
+    test('knows what its visitor has done today', () async {
+      final bloc = await openedToVote();
+
+      final state = bloc.state as SiteLoaded;
+      expect(state.voting, SiteVoting.open);
+      expect(state.myDay, notVoted);
+    });
+
+    test('asks the voting server once, not at each refresh', () async {
+      await openedToVote();
+      await tickAt(now.add(const Duration(seconds: 30)));
+
+      verify(todayRepository.getToday).called(2);
+      verify(votes.getMyDay).called(1);
+    });
+
+    test('asks nothing while no round is open', () async {
+      todayIs(today());
+      final bloc = await openedToVote();
+
+      expect((bloc.state as SiteLoaded).voting, SiteVoting.open);
+      verifyNever(votes.getMyDay);
+    });
+
+    test('a vote shows, and counts, as soon as the page is back', () async {
+      final bloc = await openedToVote();
+      when(votes.getMyDay).thenAnswer((_) async => voted);
+
+      bloc.add(const SiteRefreshed());
+      await settle();
+      await settle();
+
+      final state = bloc.state as SiteLoaded;
+      expect(state.myDay, voted);
+      expect(state.live, const Live(round: 1, voters: 13));
+    });
+
+    test('says that the website is closed, until it opens again', () async {
+      when(votes.getMyDay).thenThrow(const WebVoteClosed());
+      final bloc = await openedToVote();
+      expect((bloc.state as SiteLoaded).voting, SiteVoting.closed);
+
+      await tickAt(now.add(const Duration(seconds: 30)));
+      verify(votes.getMyDay).called(1);
+
+      when(votes.getMyDay).thenAnswer((_) async => null);
+      bloc.add(const SiteRefreshed());
+      await settle();
+      await settle();
+      expect((bloc.state as SiteLoaded).voting, SiteVoting.open);
+    });
+
+    test('a silent server keeps the last answer and is asked again', () async {
+      when(votes.getMyDay).thenThrow(const VoteUnavailable());
+      final bloc = await openedToVote();
+      expect((bloc.state as SiteLoaded).voting, SiteVoting.open);
+      expect((bloc.state as SiteLoaded).myDay, isNull);
+
+      when(votes.getMyDay).thenAnswer((_) async => voted);
+      await tickAt(now.add(const Duration(seconds: 30)));
+
+      expect((bloc.state as SiteLoaded).myDay, voted);
+    });
+  });
+
   blocTest<SiteBloc, SiteState>(
     'shows the open round, its participation and the last results',
     setUp: () => todayIs(today(open: openRound(), lastClosure: closure)),

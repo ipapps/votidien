@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:votidien/domain/models/today.dart';
-import 'package:votidien/ui/core/baro_button.dart';
-import 'package:votidien/ui/core/ceremony_parts.dart';
 import 'package:votidien/ui/core/countdown.dart';
+import 'package:votidien/ui/core/figure_line.dart';
 import 'package:votidien/ui/core/french_format.dart';
 import 'package:votidien/ui/core/theme.dart';
+import 'package:votidien/ui/core/vote_action.dart';
 import 'package:votidien/ui/features/home/bloc/home_bloc.dart';
 
 /// White at 13 %: present, without hiding the figures over it.
@@ -30,11 +30,6 @@ class OpenVote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final deadline = state.deadline;
-    final myDay = state.myDay;
-    final hasVoted = myDay != null && myDay.hasVoted(open.round);
-    // The duel only renews a candidate who is in it, which the app does not
-    // know, so the second round keeps its button.
-    final renewed = myDay != null && myDay.renewing && open.round == 1;
     final voters = state.live?.voters ?? 0;
     final figure = displayStyle(28, color: baroWhite);
     final caption = bodyStyle(15, color: baroWhite);
@@ -46,7 +41,7 @@ class OpenVote extends StatelessWidget {
           spacing: 12,
           children: [
             Flexible(
-              child: _Line(
+              child: FigureLine(
                 children: [
                   Text(thousandsText(voters), style: figure),
                   Text(voters > 1 ? 'votants' : 'votant', style: caption),
@@ -56,7 +51,7 @@ class OpenVote extends StatelessWidget {
             if (deadline != null)
               Flexible(
                 flex: 2,
-                child: _Line(
+                child: FigureLine(
                   alignment: Alignment.centerRight,
                   children: [
                     Text('Fin dans', style: caption),
@@ -67,61 +62,10 @@ class OpenVote extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
-        if (hasVoted)
-          _Line(
-            spacing: 20,
-            children: [
-              const CeremonyStamp(size: 36),
-              Text('Résultats à ${hourText(open.closesAt)}', style: caption),
-            ],
-          )
-        else if (renewed)
-          _Renewed(round: open.round, onVote: () => _vote(context))
-        else
-          BaroButton(
-            label: 'Voter au ${roundText(open.round)}',
-            live: true,
-            onPressed: () => _vote(context),
-          ),
-      ],
-    );
-  }
-}
-
-/// A running renewal will vote at the closing: nothing is left to do, but the
-/// ballot stays one tap away.
-class _Renewed extends StatelessWidget {
-  const _Renewed({required this.round, required this.onVote});
-
-  final int round;
-  final VoidCallback onVote;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            "Vote d'hier reconduit",
-            style: displayStyle(28, color: baroWhite),
-          ),
-        ),
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: baroWhite,
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(48, 48),
-            alignment: Alignment.centerLeft,
-            textStyle: bodyStyle(
-              17,
-              weight: FontWeight.w700,
-            ).copyWith(decoration: TextDecoration.underline),
-          ),
-          onPressed: onVote,
-          child: Text('Ou revoter pour le ${roundText(round)}'),
+        VoteAction(
+          open: open,
+          myDay: state.myDay,
+          onVote: () => _vote(context),
         ),
       ],
     );
@@ -147,35 +91,6 @@ class VotedWatermark extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// A figure and its words on one baseline, shrunk rather than cut on a small
-/// screen.
-class _Line extends StatelessWidget {
-  const _Line({
-    required this.children,
-    this.alignment = Alignment.centerLeft,
-    this.spacing = 8,
-  });
-
-  final List<Widget> children;
-  final Alignment alignment;
-  final double spacing;
-
-  @override
-  Widget build(BuildContext context) {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: alignment,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        spacing: spacing,
-        children: children,
       ),
     );
   }

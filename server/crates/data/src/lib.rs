@@ -10,6 +10,7 @@ pub mod shifts;
 #[cfg(test)]
 mod testing;
 pub mod votes;
+pub mod web_days;
 
 use sqlx::{PgPool, migrate::Migrator};
 

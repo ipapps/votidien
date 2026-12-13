@@ -8,6 +8,8 @@ import 'package:votidien/data/repositories/results_repository.dart';
 import 'package:votidien/data/repositories/session_repository.dart';
 import 'package:votidien/data/repositories/today_repository.dart';
 import 'package:votidien/data/repositories/vote_repository.dart';
+import 'package:votidien/data/repositories/web_session_repository.dart';
+import 'package:votidien/data/repositories/web_vote_repository.dart';
 import 'package:votidien/data/services/public_files_client.dart';
 import 'package:votidien/data/services/secure_store.dart';
 import 'package:votidien/data/services/vote_api_client.dart';
@@ -29,6 +31,10 @@ class MockResultsRepository extends Mock implements ResultsRepository {}
 class MockSessionRepository extends Mock implements SessionRepository {}
 
 class MockVoteRepository extends Mock implements VoteRepository {}
+
+class MockWebSessionRepository extends Mock implements WebSessionRepository {}
+
+class MockWebVoteRepository extends Mock implements WebVoteRepository {}
 
 class MockReminderRepository extends Mock implements ReminderRepository {}
 

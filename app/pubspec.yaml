@@ -31,6 +31,9 @@ dependencies:
   sign_in_with_apple: ^8.1.0
   timezone: ^0.11.2
   url_launcher: ^6.3.3
+  # The sign-in of the voting page of the website. A phone gets it empty.
+  web_sign_in:
+    path: packages/web_sign_in
 
 dev_dependencies:
   bloc_lint: ^0.4.1

@@ -28,6 +28,11 @@ class VoteUnavailable implements Exception {
   const VoteUnavailable();
 }
 
+/// Voting from the website is closed for now. The app still votes.
+class WebVoteClosed implements Exception {
+  const WebVoteClosed();
+}
+
 enum VoteRefusal { alreadyVoted, roundClosed, notAllowed }
 
 /// The server refused this vote, and said why.

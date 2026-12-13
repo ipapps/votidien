@@ -12,6 +12,7 @@ import 'package:votidien/domain/models/app_failures.dart';
 import 'package:votidien/domain/models/candidate.dart';
 import 'package:votidien/domain/models/results.dart';
 import 'package:votidien/domain/models/today.dart';
+import 'package:votidien/domain/use_cases/count_own_vote.dart';
 
 part 'home_event.dart';
 part 'home_state.dart';
@@ -63,10 +64,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   List<DayResult> _history = const [];
   MyDay? _myDay;
   String? _myDayRead;
-
-  /// The day and round of a vote made from this phone, and the count it must
-  /// show at least until the server's count catches up.
-  (String, int, int)? _ownVote;
+  final _countOwnVote = CountOwnVote();
 
   @override
   Future<void> close() async {
@@ -107,17 +105,18 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final open = today.openRound != null;
       final latest = await _latestResult(today.lastClosure);
       final round = today.openRound?.round;
-      final votedBefore = round != null && (_myDay?.hasVoted(round) ?? false);
+      final votedBefore = _hasVoted(round);
       final shownBefore = switch (state) {
         HomeLoaded(:final live?) when live.round == round => live.voters,
         _ => null,
       };
       final fetched = open ? await _todayRepository.getLive() : null;
       await _readMyDay(today.day);
-      final live = _withOwnVote(
+      final live = _countOwnVote(
         fetched,
         today.day,
         votedBefore: votedBefore,
+        votedNow: _hasVoted(round),
         shownBefore: shownBefore,
       );
       await _reminderRepository.sync(today.reminders);
@@ -159,29 +158,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     return _latest;
   }
 
-  /// The server counts the voters every 30 seconds, and the files stay a few
-  /// seconds in the cache. A vote just made from this phone shows at once:
-  /// the count goes up by one until the server's count catches up, never
-  /// twice. A vote found at the opening was already counted.
-  Live? _withOwnVote(
-    Live? live,
-    String day, {
-    required bool votedBefore,
-    required int? shownBefore,
-  }) {
-    final round = live?.round;
-    if (live == null || round == null) return live;
-    final votedNow = _myDay?.hasVoted(round) ?? false;
-    if (!votedBefore && votedNow && shownBefore != null) {
-      _ownVote = (day, round, shownBefore + 1);
-    }
-    return switch (_ownVote) {
-      (final votedOn, final votedIn, final floor)
-          when votedOn == day && votedIn == round && floor > live.voters =>
-        Live(round: round, voters: floor),
-      _ => live,
-    };
-  }
+  bool _hasVoted(int? round) =>
+      round != null && (_myDay?.hasVoted(round) ?? false);
 
   /// This is the only read that reaches the voting server, so it happens once
   /// per opening and per day, never on each refresh. A failure keeps the last

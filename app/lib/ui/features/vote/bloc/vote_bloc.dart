@@ -19,9 +19,9 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
     required this._todayRepository,
     required this._candidateRepository,
     required this._voteRepository,
-    required this._reminderRepository,
     required this._now,
     required this._random,
+    this._reminderRepository,
   }) : super(const VoteLoading()) {
     on<VoteStarted>(_onStarted);
     on<VoteCandidatePicked>(_onCandidatePicked);
@@ -34,8 +34,11 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
 
   final TodayRepository _todayRepository;
   final CandidateRepository _candidateRepository;
-  final VoteRepository _voteRepository;
-  final ReminderRepository _reminderRepository;
+  final BallotRepository _voteRepository;
+
+  /// Null on the website, which cannot ring when a renewal ends: there it
+  /// neither renews a vote nor offers a reminder.
+  final ReminderRepository? _reminderRepository;
   final DateTime Function() _now;
   final Random _random;
 
@@ -83,13 +86,17 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
           lastChoice: myDay == null || open.round != 1
               ? null
               : await _lastChoiceOn(ballot),
-          renew: myDay?.renewing ?? false,
+          renew: _renews && (myDay?.renewing ?? false),
         ),
       );
+    } on WebVoteClosed {
+      emit(const VoteWebClosed());
     } on Exception {
       emit(const VoteFailure());
     }
   }
+
+  bool get _renews => _reminderRepository != null;
 
   /// The last vote of this phone, never for a candidate off the ballot: a
   /// withdrawn one simply leaves the top of the list.
@@ -177,11 +184,13 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
   }
 
   /// Without a session the box could not show a running renewal. Nobody
-  /// unticked it, so this vote must not stop it.
+  /// unticked it, so this vote must not stop it. A vote of the website leaves
+  /// it alone anyway.
   Future<void> _sendAfterSignIn(
     VoteBallot ballot,
     Emitter<VoteState> emit,
   ) async {
+    if (!_renews) return _send(ballot, emit);
     try {
       final myDay = await _voteRepository.getMyDay();
       final renew = ballot.renew || (myDay?.renewing ?? false);
@@ -194,7 +203,11 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
   Future<void> _send(VoteBallot ballot, Emitter<VoteState> emit) async {
     final choice = ballot.choice;
     if (choice == null) return;
-    emit(ballot.copyWith(submitting: true, problem: false));
+    // The back button of a browser closes the sign-in without a word: what it
+    // left must not open that screen twice.
+    emit(
+      ballot.copyWith(submitting: true, signInNeeded: false, problem: false),
+    );
     try {
       await _voteRepository.vote(
         day: ballot.day,
@@ -206,7 +219,7 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
         VoteDone(
           closesAt: ballot.closesAt,
           renewing: ballot.renew,
-          offersReminders: !await _reminderRepository.isEnabled(),
+          offersReminders: !(await _reminderRepository?.isEnabled() ?? true),
           ballotName: switch (choice) {
             CandidateChoice(:final candidateId) =>
               ballot.candidates
@@ -220,10 +233,12 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
       if (ballot.renew) {
         await _followRenewal();
       } else {
-        await _reminderRepository.syncRenewal(null);
+        await _reminderRepository?.syncRenewal(null);
       }
     } on SessionRequired {
       emit(ballot.copyWith(signInNeeded: true));
+    } on WebVoteClosed {
+      emit(const VoteWebClosed());
     } on VoteUnavailable {
       emit(ballot.copyWith(problem: true));
     } on VoteRefused catch (refused) {
@@ -234,10 +249,10 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
   /// The phone rings when the renewal ends, even if the app stays closed. The
   /// vote is already in, so a failure here waits for the next opening.
   Future<void> _followRenewal() async {
-    await _reminderRepository.askForRenewalEnd();
+    await _reminderRepository?.askForRenewalEnd();
     try {
       final myDay = await _voteRepository.getMyDay();
-      await _reminderRepository.syncRenewal(myDay?.renewalEndsAt);
+      await _reminderRepository?.syncRenewal(myDay?.renewalEndsAt);
     } on VoteUnavailable {
       return;
     }
@@ -249,7 +264,7 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
     Emitter<VoteState> emit,
   ) async {
     if (state case final VoteDone done) {
-      await _reminderRepository.enable();
+      await _reminderRepository?.enable();
       emit(
         VoteDone(
           closesAt: done.closesAt,

@@ -20,6 +20,11 @@ final class VoteClosed extends VoteState {
   const VoteClosed();
 }
 
+/// The website does not vote for now. The app still does.
+final class VoteWebClosed extends VoteState {
+  const VoteWebClosed();
+}
+
 final class VoteAlreadyCast extends VoteState {
   const VoteAlreadyCast({
     required this.round,

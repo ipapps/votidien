@@ -44,8 +44,22 @@
 		file_server
 	}
 
+	# The voting page, the same app with the way to vote, in server/web/voter.
+	# It calls the voting server, and loads the sign-ins of Google and Apple
+	# and the check of Cloudflare, which want to know which site asks. Only the
+	# showcase may show it in a frame.
+	@voter path /voter /voter/*
+	handle @voter {
+		root * /srv/web
+		header Cache-Control "public, max-age=300"
+		header Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client https://appleid.cdn-apple.com https://challenges.cloudflare.com; connect-src 'self' {$API_DOMAIN} https://accounts.google.com/gsi/; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/ https://challenges.cloudflare.com; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
+		header Referrer-Policy "strict-origin-when-cross-origin"
+		header X-Content-Type-Options "nosniff"
+		file_server
+	}
+
 	# The showcase, built on the Mac into server/web with its media. No inline
-	# script or style. It shows the live view in a frame and takes its fonts.
+	# script or style. It shows the voting page in a frame and takes its fonts.
 	handle {
 		root * /srv/web
 		header Cache-Control "public, max-age=300"

@@ -4,6 +4,7 @@ import 'package:votidien/ui/features/history/bloc/history_bloc.dart';
 import 'package:votidien/ui/features/home/bloc/home_bloc.dart';
 import 'package:votidien/ui/features/trends/bloc/trends_bloc.dart';
 import 'package:votidien/ui/features/vote/bloc/vote_bloc.dart';
+import 'package:votidien/ui/features/web_sign_in/bloc/web_sign_in_bloc.dart';
 
 void main() {
   test('an event without a value has nothing to compare', () {
@@ -12,5 +13,6 @@ void main() {
     expect(const HomeRefreshed().props, isEmpty);
     expect(const TrendsRequested().props, isEmpty);
     expect(const VoteStarted().props, isEmpty);
+    expect(const WebSignInStarted().props, isEmpty);
   });
 }

@@ -28,7 +28,7 @@ class MessageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return PageColumn(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(

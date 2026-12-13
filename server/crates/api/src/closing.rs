@@ -40,7 +40,7 @@ mod tests {
     use super::close_due_rounds;
     use crate::{
         testing::{add_candidate, add_voter, calendar, choice, date, id, paris},
-        voting::{VoteRequest, cast_vote},
+        voting::{Renewing, VoteRequest, cast_vote},
     };
     use data::{
         closing::round_results,
@@ -77,7 +77,7 @@ mod tests {
                     voter,
                     round: Round::First,
                     choice: choice(candidate),
-                    renew: false,
+                    renewing: Renewing::Stop,
                 },
             )
             .await

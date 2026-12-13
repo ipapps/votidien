@@ -45,9 +45,32 @@ pub async fn set_paused(pool: &PgPool, paused: bool) -> Result<(), sqlx::Error> 
         .map(|_| ())
 }
 
+/// True while the website accepts sign-ins and votes.
+///
+/// # Errors
+///
+/// Fails if the database is unreachable.
+pub async fn is_web_open(pool: &PgPool) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!("SELECT web_open FROM app_settings")
+        .fetch_one(pool)
+        .await
+}
+
+/// Opens or closes voting from the website. The app is not concerned.
+///
+/// # Errors
+///
+/// Fails if the database is unreachable.
+pub async fn set_web_open(pool: &PgPool, open: bool) -> Result<(), sqlx::Error> {
+    sqlx::query!("UPDATE app_settings SET web_open = $1", open)
+        .execute(pool)
+        .await
+        .map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{BackupRun, is_paused, last_backup, set_paused};
+    use super::{BackupRun, is_paused, is_web_open, last_backup, set_paused, set_web_open};
     use crate::testing::day;
     use jiff::{Timestamp, tz::Offset};
     use jiff_sqlx::ToSqlx;
@@ -102,5 +125,17 @@ mod tests {
 
         set_paused(&pool, false).await.unwrap();
         assert!(!is_paused(&pool).await.unwrap());
+    }
+
+    #[sqlx::test(migrator = "crate::MIGRATOR")]
+    async fn the_website_is_closed_until_someone_opens_it(pool: PgPool) {
+        assert!(!is_web_open(&pool).await.unwrap());
+
+        set_web_open(&pool, true).await.unwrap();
+        assert!(is_web_open(&pool).await.unwrap());
+        assert!(!is_paused(&pool).await.unwrap());
+
+        set_web_open(&pool, false).await.unwrap();
+        assert!(!is_web_open(&pool).await.unwrap());
     }
 }

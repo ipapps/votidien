@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DROP TABLE web_days",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "fb70c70e799f3dfa37b89cfa5990dbcfa543d698fa9d3cf90a8f2664d4c26de8"
+}

@@ -1,22 +1,33 @@
 use crate::{
-    auth::{AuthFailure, attestation::DeviceProof, attestation_nonce, session::SESSION_DAYS},
+    auth::{
+        AuthFailure,
+        attestation::DeviceProof,
+        attestation_nonce,
+        session::{Channel, SESSION_DAYS, Session},
+    },
     erasure,
     limits::Client,
     state::AppState,
-    voting::{VoteError, VoteRequest, cast_vote},
+    voting::{Renewing, VoteError, VoteRequest, cast_vote},
+    web::{session_cookie, session_token, voting_page_only},
 };
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, FromRequestParts, State},
-    http::{StatusCode, header::AUTHORIZATION, request::Parts},
+    http::{
+        HeaderMap, StatusCode,
+        header::{AUTHORIZATION, SET_COOKIE},
+        request::Parts,
+    },
     response::{IntoResponse, Response},
     routing::{delete, get, post},
 };
 use data::{
     challenges::{consume_challenge, store_challenge},
     renewals::{clear_renewal, renewal_end},
-    settings::is_paused,
+    settings::{is_paused, is_web_open},
     votes::{Recorded, delete_voter, ensure_voter, has_voted},
+    web_days::{count_web_sign_in, count_web_vote},
 };
 use domain::{
     ballot::{Choice, Refusal},
@@ -40,13 +51,17 @@ const VOTER_OF_A_VOTE: &str = "votes_voter_key_fkey";
 
 /// Builds the application. Tests call it directly, without opening a port.
 pub fn router(state: AppState) -> Router {
-    Router::new()
-        .route("/health", get(health))
+    // The only routes that the voting page may call.
+    let shared_with_the_page = Router::new()
         .route("/v1/auth/challenge", post(new_challenge))
         .route("/v1/auth", post(login))
         .route("/v1/vote", post(vote))
-        .route("/v1/me", delete(forget_me))
         .route("/v1/me/today", get(my_day))
+        .layer(voting_page_only(state.web_origin.clone()));
+    Router::new()
+        .merge(shared_with_the_page)
+        .route("/health", get(health))
+        .route("/v1/me", delete(forget_me))
         .route("/v1/me/reconduction", delete(stop_renewal))
         .route("/v1/erasure", post(erasure::erase_from_web))
         .route("/suppression", get(erasure::page))
@@ -56,7 +71,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
-/// Every failure the app can receive. Nothing here reveals who is voting.
+/// Every failure the app or the voting page can receive. Nothing here reveals who is voting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApiError {
     Unauthorized,
@@ -67,6 +82,7 @@ pub enum ApiError {
     UnknownCandidate,
     NotInDuel,
     RoundClosed,
+    WebClosed,
     AlreadyVoted,
     TooManyRequests,
     Unavailable,
@@ -84,6 +100,7 @@ impl ApiError {
             Self::UnknownCandidate => (StatusCode::BAD_REQUEST, "unknown_candidate"),
             Self::NotInDuel => (StatusCode::BAD_REQUEST, "not_in_duel"),
             Self::RoundClosed => (StatusCode::FORBIDDEN, "round_closed"),
+            Self::WebClosed => (StatusCode::FORBIDDEN, "web_closed"),
             Self::AlreadyVoted => (StatusCode::CONFLICT, "already_voted"),
             Self::TooManyRequests => (StatusCode::TOO_MANY_REQUESTS, "too_many_requests"),
             Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
@@ -136,27 +153,61 @@ fn is_erased_voter(error: &sqlx::Error) -> bool {
         == Some(VOTER_OF_A_VOTE)
 }
 
-/// The voter of the session sent in the `Authorization` header.
+/// The app sends its session in the `Authorization` header.
+fn app_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+}
+
+/// Checks a session, which must come the way its channel sends it. A web
+/// session copied out of its cookie is worth nothing in a header.
+fn open_session(token: &str, channel: Channel, state: &AppState) -> Result<Session, ApiError> {
+    let now = state.clock.now();
+    let session = state
+        .sessions
+        .verify(token, now)
+        .filter(|session| session.channel == channel)
+        .ok_or(ApiError::Unauthorized)?;
+    if state.limits.allows_voter(&session.voter, now) {
+        Ok(session)
+    } else {
+        Err(ApiError::TooManyRequests)
+    }
+}
+
+/// The session of the app, or the one of the voting page.
+struct CurrentSession(Session);
+
+impl CurrentSession {
+    fn from_parts(parts: &Parts, state: &AppState) -> Result<Self, ApiError> {
+        let (token, channel) = app_token(&parts.headers)
+            .map(|token| (token, Channel::App))
+            .or_else(|| session_token(&parts.headers).map(|token| (token, Channel::Web)))
+            .ok_or(ApiError::Unauthorized)?;
+        open_session(token, channel, state).map(Self)
+    }
+}
+
+impl FromRequestParts<AppState> for CurrentSession {
+    type Rejection = ApiError;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
+        ready(Self::from_parts(parts, state))
+    }
+}
+
+/// The voter of the app. A web session opens none of the routes that use it.
 struct CurrentVoter(VoterKey);
 
 impl CurrentVoter {
     fn from_parts(parts: &Parts, state: &AppState) -> Result<Self, ApiError> {
-        let token = parts
-            .headers
-            .get(AUTHORIZATION)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.strip_prefix("Bearer "))
-            .ok_or(ApiError::Unauthorized)?;
-        let now = state.clock.now();
-        let voter = state
-            .sessions
-            .verify(token, now)
-            .ok_or(ApiError::Unauthorized)?;
-        if state.limits.allows_voter(&voter, now) {
-            Ok(Self(voter))
-        } else {
-            Err(ApiError::TooManyRequests)
-        }
+        let token = app_token(&parts.headers).ok_or(ApiError::Unauthorized)?;
+        open_session(token, Channel::App, state).map(|session| Self(session.voter))
     }
 }
 
@@ -257,6 +308,9 @@ enum ProofBody {
     Android {
         token: String,
     },
+    Web {
+        turnstile: String,
+    },
 }
 
 impl From<ProofBody> for DeviceProof {
@@ -270,6 +324,7 @@ impl From<ProofBody> for DeviceProof {
                 attestation,
             },
             ProofBody::Android { token } => Self::Google { token },
+            ProofBody::Web { turnstile } => Self::Web { ticket: turnstile },
         }
     }
 }
@@ -290,36 +345,64 @@ struct LoginResponse {
     expires_in_days: i64,
 }
 
-/// Checks the challenge, the account and the device, in that order. The `sub`
+/// Checks the challenge, the account and the proof, in that order. The `sub`
 /// only exists here, in memory, long enough to compute the voter's key.
+///
+/// The app receives its session in the answer. The voting page receives it in
+/// a cookie that its script cannot read, and an empty answer.
 async fn login(
     State(state): State<AppState>,
     _: SignInSlot,
     Json(body): Json<LoginBody>,
-) -> Result<Json<LoginResponse>, ApiError> {
+) -> Result<Response, ApiError> {
     let now = state.clock.now();
+    let proof = DeviceProof::from(body.proof);
+    let channel = proof.channel();
+    refuse_closed_web(&state, channel).await?;
     if !consume_challenge(&state.pool, &body.challenge, now).await? {
         return Err(ApiError::InvalidChallenge);
     }
     let provider = Provider::from(body.provider);
-    let subject = state.id_tokens.subject(provider, &body.id_token).await?;
+    let subject = match channel {
+        Channel::App => state.id_tokens.subject(provider, &body.id_token).await?,
+        Channel::Web => {
+            state
+                .id_tokens
+                .web_subject(provider, &body.id_token, &body.challenge)
+                .await?
+        }
+    };
     let nonce = attestation_nonce(&body.challenge, &body.id_token);
-    state
-        .attestation
-        .verify(&body.proof.into(), &nonce, now)
-        .await?;
+    state.attestation.verify(&proof, &nonce, now).await?;
 
     let voter =
         derive_voter_key(&state.voter_secret, provider, &subject).ok_or(ApiError::Internal)?;
     ensure_voter(&state.pool, &voter, paris_day(now)).await?;
     let token = state
         .sessions
-        .issue(&voter, now)
+        .issue(&voter, channel, now)
         .map_err(|_| ApiError::Internal)?;
-    Ok(Json(LoginResponse {
-        token,
-        expires_in_days: SESSION_DAYS,
-    }))
+    match channel {
+        Channel::App => Ok(Json(LoginResponse {
+            token,
+            expires_in_days: SESSION_DAYS,
+        })
+        .into_response()),
+        Channel::Web => {
+            count_web_sign_in(&state.pool, paris_day(now)).await?;
+            let cookie = [(SET_COOKIE, session_cookie(&token))];
+            Ok((StatusCode::NO_CONTENT, cookie).into_response())
+        }
+    }
+}
+
+/// The website has its own switch. The app never depends on it.
+async fn refuse_closed_web(state: &AppState, channel: Channel) -> Result<(), ApiError> {
+    if channel == Channel::Web && !is_web_open(&state.pool).await? {
+        Err(ApiError::WebClosed)
+    } else {
+        Ok(())
+    }
 }
 
 /// `{"round": 1, "candidateId": "a"}` or `{"round": 1, "blank": true}`, with an
@@ -346,14 +429,26 @@ fn choice_of(candidate_id: Option<String>, blank: bool) -> Option<Choice> {
     }
 }
 
+/// The website cannot tell a voter that their renewal ends, so it has no box
+/// for it, and what it might send about one is ignored.
+const fn renewing_of(channel: Channel, ticked: bool) -> Renewing {
+    match (channel, ticked) {
+        (Channel::Web, _) => Renewing::Untouched,
+        (Channel::App, true) => Renewing::Start,
+        (Channel::App, false) => Renewing::Stop,
+    }
+}
+
 async fn vote(
     State(state): State<AppState>,
-    CurrentVoter(voter): CurrentVoter,
+    CurrentSession(Session { voter, channel }): CurrentSession,
     Json(body): Json<VoteBody>,
 ) -> Result<StatusCode, ApiError> {
-    if !state.limits.allows_vote(&voter, state.clock.now()) {
+    let now = state.clock.now();
+    if !state.limits.allows_vote(&voter, now) {
         return Err(ApiError::TooManyRequests);
     }
+    refuse_closed_web(&state, channel).await?;
     let round = Round::from_number(body.round).ok_or(ApiError::InvalidRound)?;
     let choice = choice_of(body.candidate_id, body.blank).ok_or(ApiError::UnknownCandidate)?;
     let paused = is_paused(&state.pool).await?;
@@ -361,18 +456,17 @@ async fn vote(
         voter,
         round,
         choice,
-        renew: body.renew,
+        renewing: renewing_of(channel, body.renew),
     };
-    let recorded = cast_vote(
-        &state.pool,
-        &state.calendar,
-        state.clock.now(),
-        paused,
-        &request,
-    )
-    .await?;
+    let recorded = cast_vote(&state.pool, &state.calendar, now, paused, &request).await?;
     match recorded {
-        Recorded::Accepted => Ok(StatusCode::CREATED),
+        Recorded::Accepted => {
+            if channel == Channel::Web {
+                // The vote is stored: a total that fails must not say otherwise.
+                let _counted = count_web_vote(&state.pool, paris_day(now), round).await;
+            }
+            Ok(StatusCode::CREATED)
+        }
         Recorded::AlreadyVoted => Err(ApiError::AlreadyVoted),
     }
 }
@@ -388,10 +482,18 @@ struct MyDay {
 
 /// Tells the app what is left to do today, without saying for whom the voter
 /// voted. The end of the renewal lets the phone ring by itself.
+///
+/// The voting page asks here as it opens, signed in or not, so it learns at
+/// once that the website is closed. Only the app sends a header.
 async fn my_day(
     State(state): State<AppState>,
-    CurrentVoter(voter): CurrentVoter,
+    headers: HeaderMap,
+    session: Result<CurrentSession, ApiError>,
 ) -> Result<Json<MyDay>, ApiError> {
+    if app_token(&headers).is_none() {
+        refuse_closed_web(&state, Channel::Web).await?;
+    }
+    let CurrentSession(Session { voter, .. }) = session?;
     let day = paris_day(state.clock.now());
     let renewal = renewal_end(&state.pool, &voter, day).await?;
     Ok(Json(MyDay {

@@ -3,6 +3,7 @@
 use data::{
     candidates::{CandidateListing, CandidateRecord},
     settings::BackupRun,
+    web_days::WebDay,
 };
 use domain::{
     calendar::{Phase, Status, paris_text},
@@ -92,13 +93,26 @@ button.danger { background: var(--red); }
 }
 .tag { color: var(--red); font-weight: 600; }
 .note { color: var(--muted); font-size: 14px; }
+table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 0; text-align: right; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 400; }
 ";
+
+/// What the website did, and whether it may go on.
+#[derive(Debug)]
+pub struct Web<'a> {
+    pub open: bool,
+    /// The latest first.
+    pub days: &'a [WebDay],
+}
 
 /// Everything the home page shows.
 #[derive(Debug)]
 pub struct Home<'a> {
     pub phase: &'a Phase,
     pub paused: bool,
+    pub web: Web<'a>,
     pub candidates: &'a [CandidateListing],
     pub finalists: Option<&'a Duel>,
     pub published: bool,
@@ -188,6 +202,54 @@ fn pause_section(paused: bool) -> String {
 <button name=\"paused\" value=\"{value}\"{class}>{label}</button>
 </form>
 </section>"
+    )
+}
+
+/// Its totals name no candidate: a wave shows in how many, never in for whom.
+fn web_section(web: &Web<'_>) -> String {
+    let (state, value, class, label) = if web.open {
+        (
+            "Le vote sur le web est ouvert.",
+            "false",
+            " class=\"danger\"",
+            "Fermer le vote sur le web",
+        )
+    } else {
+        (
+            "Le vote sur le web est fermé. Les applications votent normalement.",
+            "true",
+            "",
+            "Ouvrir le vote sur le web",
+        )
+    };
+    format!(
+        "<section>
+<h2>Vote sur le web</h2>
+<p>{state}</p>
+<form method=\"post\" action=\"/web\">
+<button name=\"open\" value=\"{value}\"{class}>{label}</button>
+</form>
+{}
+</section>",
+        web_table(web.days)
+    )
+}
+
+fn web_row(day: &WebDay) -> String {
+    format!(
+        "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+        day.day, day.sign_ins, day.first_round_votes, day.second_round_votes
+    )
+}
+
+fn web_table(days: &[WebDay]) -> String {
+    if days.is_empty() {
+        return "<p class=\"note\">Personne n'a encore voté sur le web.</p>".to_owned();
+    }
+    let rows: String = days.iter().map(web_row).collect();
+    format!(
+        "<table><tr><th>Jour</th><th>Connexions</th><th>Votes 1er tour</th>\
+         <th>Votes 2e tour</th></tr>{rows}</table>"
     )
 }
 
@@ -324,6 +386,7 @@ pub fn home(view: &Home<'_>) -> String {
         backup_section(view.backup.as_ref(), view.backup_is_late),
         publish_section(view.published),
         pause_section(view.paused),
+        web_section(&view.web),
         finalists_section(view.candidates, view.finalists),
         cards,
         new_candidate_section(),
@@ -366,14 +429,20 @@ pub fn problem(message: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Home, backup_section, escape, home, problem};
+    use super::{Home, Web, backup_section, escape, home, problem, web_section};
     use crate::testing::{calendar, date, id, paris};
     use data::{
         candidates::{CandidateListing, CandidateRecord},
         settings::BackupRun,
+        web_days::WebDay,
     };
     use domain::tally::Duel;
     use jiff::Timestamp;
+
+    const NO_WEB: Web<'static> = Web {
+        open: false,
+        days: &[],
+    };
 
     fn listing(value: &str, active: bool) -> CandidateListing {
         CandidateListing {
@@ -395,6 +464,7 @@ mod tests {
         home(&Home {
             phase: &calendar().phase_at(now, false),
             paused: false,
+            web: NO_WEB,
             candidates: &[],
             finalists: None,
             published: true,
@@ -407,6 +477,7 @@ mod tests {
         home(&Home {
             phase: &calendar().phase_at(paris(1, 12, 10), false),
             paused: false,
+            web: NO_WEB,
             candidates,
             finalists,
             published: true,
@@ -449,6 +520,7 @@ mod tests {
         let page = home(&Home {
             phase: &calendar().phase_at(paris(1, 12, 10), true),
             paused: true,
+            web: NO_WEB,
             candidates: &[],
             finalists: None,
             published: true,
@@ -472,11 +544,45 @@ mod tests {
     }
 
     #[test]
+    fn a_closed_website_offers_to_open() {
+        let section = web_section(&NO_WEB);
+
+        assert!(section.contains("Le vote sur le web est fermé."));
+        assert!(section.contains("name=\"open\" value=\"true\">Ouvrir"));
+        assert!(section.contains("Personne n'a encore voté sur le web."));
+        assert!(!section.contains("<table>"));
+    }
+
+    #[test]
+    fn an_open_website_offers_to_close_and_shows_its_days() {
+        let day = |number, sign_ins| WebDay {
+            day: date(1, number),
+            sign_ins,
+            first_round_votes: 20,
+            second_round_votes: 3,
+        };
+
+        let section = web_section(&Web {
+            open: true,
+            days: &[day(13, 1), day(12, 10)],
+        });
+
+        assert!(section.contains("Le vote sur le web est ouvert."));
+        assert!(section.contains("name=\"open\" value=\"false\" class=\"danger\">Fermer"));
+        assert!(section.contains(
+            "<tr><td>2027-01-13</td><td>1</td><td>20</td><td>3</td></tr>\
+             <tr><td>2027-01-12</td><td>10</td><td>20</td><td>3</td></tr>"
+        ));
+        assert!(!section.contains("Personne"));
+    }
+
+    #[test]
     fn the_page_says_whether_the_list_is_online() {
         let page = |published| {
             home(&Home {
                 phase: &calendar().phase_at(paris(1, 12, 10), false),
                 paused: false,
+                web: NO_WEB,
                 candidates: &[],
                 finalists: None,
                 published,
