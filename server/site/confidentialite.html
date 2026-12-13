@@ -12,7 +12,7 @@
 <header>
 <p class="brand">Votidien</p>
 <h1>Confidentialité</h1>
-<p class="date">En vigueur le 4 novembre 2026</p>
+<p class="date">En vigueur le 13 décembre 2026</p>
 </header>
 <main>
 <p>Votidien est un baromètre quotidien de l'élection présidentielle française de 2027. Chacun peut voter une fois par tour et par jour, et découvrir le soir les totaux de tous les votants. Ce n'est pas un sondage&#8239;: les résultats ne représentent que les personnes qui utilisent l'application.</p>
@@ -43,6 +43,8 @@
 <h3>Ce qui ne fait que passer</h3>
 <ul>
 <li>À la connexion, l'application prouve qu'elle tourne sur un vrai appareil, avec App Attest d'Apple ou Play Integrity de Google. La preuve est vérifiée, puis oubliée.</li>
+<li>Sur le site, Cloudflare Turnstile vérifie au moment de la connexion que vous n'êtes pas un robot. Cloudflare voit alors votre adresse IP et votre navigateur, jamais votre vote.</li>
+<li>Un cookie garde votre connexion au site pendant 48&nbsp;heures, pour voter. Si vous vous connectez avec Google, son bouton dépose aussi un cookie, <code>g_state</code>.</li>
 <li>Notre serveur voit votre adresse IP le temps de chaque requête. Pour limiter les abus, il garde une minute en mémoire une empreinte de cette adresse, jamais l'adresse elle-même, et ne l'écrit nulle part.</li>
 <li>Les rappels sont programmés sur votre téléphone. Rien ne passe par nos serveurs.</li>
 </ul>
@@ -77,7 +79,7 @@
 <h2 id="droits">Vos droits</h2>
 <p>Vous pouvez accéder à vos données, les faire rectifier ou effacer, en demander la portabilité, limiter leur traitement, vous y opposer et retirer votre consentement.</p>
 <ul>
-<li><strong>Pour effacer&#8239;:</strong> dans l'application, À propos, puis Effacer mes votes. Ou sans l'application, sur <a href="https://api.votidien.ipapps.dev/suppression">la page de suppression</a>, en vous connectant avec Google.</li>
+<li><strong>Pour effacer&#8239;:</strong> dans l'application, À propos, puis Effacer mes votes. Ou sans l'application, sur <a href="https://api.votidien.ipapps.dev/suppression">la page de suppression</a>, en vous connectant avec Google ou Apple.</li>
 <li><strong>Pour les autres droits&#8239;:</strong> écrivez à <!--email_off--><a href="mailto:ceo@ipapps.dev">ceo@ipapps.dev</a><!--/email_off-->. Comme nous ne gardons ni votre e-mail ni votre nom, nous vous dirons comment prouver que le compte est le vôtre. Nous répondons sous un mois.</li>
 </ul>
 <p>Vous pouvez aussi adresser une réclamation à la CNIL, sur <a href="https://www.cnil.fr">cnil.fr</a>.</p>
