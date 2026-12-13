@@ -7,7 +7,7 @@ use domain::{
 };
 use jiff::{Timestamp, civil::Date};
 use jiff_sqlx::ToSqlx;
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 
 /// Registers a voter on their first login. Later logins change nothing.
 ///
@@ -65,7 +65,10 @@ pub enum Recorded {
 /// # Errors
 ///
 /// Fails if the database is unreachable.
-pub async fn record_vote(pool: &PgPool, vote: &NewVote<'_>) -> Result<Recorded, sqlx::Error> {
+pub async fn record_vote(
+    database: impl PgExecutor<'_>,
+    vote: &NewVote<'_>,
+) -> Result<Recorded, sqlx::Error> {
     let result = sqlx::query!(
         "INSERT INTO votes (voter_key, day, round, candidate_id, voted_at, origin)
          VALUES ($1, $2, $3, $4, $5, 'direct')
@@ -76,7 +79,7 @@ pub async fn record_vote(pool: &PgPool, vote: &NewVote<'_>) -> Result<Recorded, 
         vote.choice.candidate().map(CandidateId::as_str),
         vote.at.to_sqlx(),
     )
-    .execute(pool)
+    .execute(database)
     .await?;
     Ok(if result.rows_affected() == 1 {
         Recorded::Accepted

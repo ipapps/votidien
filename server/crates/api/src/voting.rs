@@ -13,7 +13,7 @@ use domain::{
     tally::Duel,
 };
 use jiff::{Timestamp, civil::Date};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 /// What a vote does to the renewal of its voter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,7 +43,8 @@ pub enum VoteError {
     Database(#[from] sqlx::Error),
 }
 
-/// Applies the rules, stores the vote and updates the renewal.
+/// Applies the rules, stores the vote and updates the renewal, both or
+/// neither: a vote that stops a renewal never leaves it running.
 ///
 /// # Errors
 ///
@@ -71,8 +72,9 @@ pub async fn cast_vote(
     )
     .map_err(VoteError::Refused)?;
 
+    let mut transaction = pool.begin().await?;
     let recorded = record_vote(
-        pool,
+        &mut *transaction,
         &NewVote {
             voter: &request.voter,
             day: phase.day,
@@ -84,8 +86,9 @@ pub async fn cast_vote(
     .await?;
 
     if recorded == Recorded::Accepted {
-        follow_renewal(pool, request, phase.day).await?;
+        follow_renewal(&mut transaction, request, phase.day).await?;
     }
+    transaction.commit().await?;
     Ok(recorded)
 }
 
@@ -93,7 +96,7 @@ pub async fn cast_vote(
 /// days. A first-round vote also changes the choice, blank or not, and a duel
 /// vote never changes a renewal still running.
 async fn follow_renewal(
-    pool: &PgPool,
+    database: &mut PgConnection,
     request: &VoteRequest,
     day: Date,
 ) -> Result<(), sqlx::Error> {
@@ -101,11 +104,11 @@ async fn follow_renewal(
     let ends_on = renewal_ends_on(day);
     match (request.renewing, request.round) {
         (Renewing::Untouched, _) => Ok(()),
-        (Renewing::Stop, _) => clear_renewal(pool, voter).await,
-        (Renewing::Start, Round::First) => set_renewal(pool, voter, choice, ends_on).await,
+        (Renewing::Stop, _) => clear_renewal(database, voter).await,
+        (Renewing::Start, Round::First) => set_renewal(database, voter, choice, ends_on).await,
         (Renewing::Start, Round::Second) => {
-            drop_finished_renewal(pool, voter, day).await?;
-            start_renewal(pool, voter, choice, ends_on).await
+            drop_finished_renewal(&mut *database, voter, day).await?;
+            start_renewal(database, voter, choice, ends_on).await
         }
     }
 }
@@ -435,6 +438,25 @@ mod tests {
             renewal_of(&pool, &key).await,
             Some((choice("b"), date(1, 19)))
         );
+    }
+
+    #[sqlx::test(migrator = "data::MIGRATOR")]
+    async fn a_vote_whose_renewal_cannot_stop_is_not_recorded(pool: PgPool) {
+        let key = setup(&pool).await;
+        sqlx::raw_sql("ALTER TABLE renewals RENAME TO unreachable")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let failed = vote(
+            &pool,
+            at(IN_FIRST_ROUND),
+            &request(&key, Round::First, "a", false),
+        )
+        .await;
+
+        assert!(matches!(failed, Err(VoteError::Database(_))));
+        assert_eq!(votes_in(&pool).await, 0);
     }
 
     #[sqlx::test(migrator = "data::MIGRATOR")]

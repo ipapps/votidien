@@ -6,7 +6,7 @@ use domain::{
 };
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 
 /// The candidates that a renewal may vote for, or nothing when all of them
 /// stand. A daily second round only renews a vote for a candidate of the duel.
@@ -29,7 +29,7 @@ pub(crate) fn on_ballot(round: Round, duel: Option<&Duel>) -> Option<Vec<String>
 ///
 /// Fails if the database is unreachable.
 pub async fn set_renewal(
-    pool: &PgPool,
+    database: impl PgExecutor<'_>,
     voter: &VoterKey,
     choice: &Choice,
     ends_on: Date,
@@ -43,7 +43,7 @@ pub async fn set_renewal(
         choice.candidate().map(CandidateId::as_str),
         ends_on.to_sqlx(),
     )
-    .execute(pool)
+    .execute(database)
     .await
     .map(|_| ())
 }
@@ -55,7 +55,7 @@ pub async fn set_renewal(
 ///
 /// Fails if the database is unreachable.
 pub async fn start_renewal(
-    pool: &PgPool,
+    database: impl PgExecutor<'_>,
     voter: &VoterKey,
     choice: &Choice,
     ends_on: Date,
@@ -67,7 +67,7 @@ pub async fn start_renewal(
         choice.candidate().map(CandidateId::as_str),
         ends_on.to_sqlx(),
     )
-    .execute(pool)
+    .execute(database)
     .await
     .map(|_| ())
 }
@@ -98,7 +98,7 @@ pub async fn renewal_end(
 ///
 /// Fails if the database is unreachable.
 pub async fn drop_finished_renewal(
-    pool: &PgPool,
+    database: impl PgExecutor<'_>,
     voter: &VoterKey,
     today: Date,
 ) -> Result<(), sqlx::Error> {
@@ -107,7 +107,7 @@ pub async fn drop_finished_renewal(
         voter.as_str(),
         today.to_sqlx(),
     )
-    .execute(pool)
+    .execute(database)
     .await
     .map(|_| ())
 }
@@ -117,9 +117,12 @@ pub async fn drop_finished_renewal(
 /// # Errors
 ///
 /// Fails if the database is unreachable.
-pub async fn clear_renewal(pool: &PgPool, voter: &VoterKey) -> Result<(), sqlx::Error> {
+pub async fn clear_renewal(
+    database: impl PgExecutor<'_>,
+    voter: &VoterKey,
+) -> Result<(), sqlx::Error> {
     sqlx::query!("DELETE FROM renewals WHERE voter_key = $1", voter.as_str())
-        .execute(pool)
+        .execute(database)
         .await
         .map(|_| ())
 }
