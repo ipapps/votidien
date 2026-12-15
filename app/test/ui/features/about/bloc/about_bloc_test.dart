@@ -236,4 +236,20 @@ void main() {
       verifyNever(reminderRepository.enable);
     },
   );
+
+  test('a loaded page differs by each of its values', () {
+    const page = AboutLoaded(signedIn: true);
+
+    expect(page, const AboutLoaded(signedIn: true));
+    expect(
+      [
+        const AboutLoaded(signedIn: false),
+        const AboutLoaded(signedIn: true, renewing: true),
+        const AboutLoaded(signedIn: true, reminders: true),
+        const AboutLoaded(signedIn: true, hours: hours),
+        const AboutLoaded(signedIn: true, notice: AboutNotice.erased),
+      ],
+      everyElement(isNot(page)),
+    );
+  });
 }

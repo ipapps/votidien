@@ -983,4 +983,39 @@ void main() {
     expect(copy.deadline, deadline);
     expect(copy.day, '2027-01-12');
   });
+
+  test('a vote already cast differs by each of its values', () {
+    final cast = VoteAlreadyCast(round: 1, closesAt: '18:00', choice: alix);
+
+    expect(
+      cast,
+      VoteAlreadyCast(round: 1, closesAt: '18:00', choice: alix),
+    );
+    expect(
+      [
+        VoteAlreadyCast(round: 2, closesAt: '18:00', choice: alix),
+        VoteAlreadyCast(round: 1, closesAt: '20:00', choice: alix),
+        VoteAlreadyCast(round: 1, closesAt: '18:00', choice: basile),
+        VoteAlreadyCast(
+          round: 1,
+          closesAt: '18:00',
+          choice: alix,
+          blank: true,
+        ),
+      ],
+      everyElement(isNot(cast)),
+    );
+  });
+
+  test('a ballot built without the switch renews nothing', () {
+    const ballot = VoteBallot(
+      day: '2027-01-12',
+      round: 1,
+      closesAt: '18:00',
+      deadline: null,
+      candidates: [],
+    );
+
+    expect(ballot.renew, isFalse);
+  });
 }

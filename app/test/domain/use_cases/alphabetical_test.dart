@@ -32,6 +32,10 @@ void main() {
     expect(sortKey('Jean d’Ormesson'), 'ormesson jean');
   });
 
+  test('a family name that is only a particle stays whole', () {
+    expect(sortKey("Jean d'"), "d' jean");
+  });
+
   test('accents and case do not count', () {
     expect(namesInOrder(['Lou Ébrard', 'Max Dupont', 'Léa Faure']), [
       'Max Dupont',

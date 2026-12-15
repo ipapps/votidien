@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,7 +25,7 @@ void main() {
   const closure = Closure(day: '2027-01-11', round: 2);
   const voted = MyDay(votedRound1: true, votedRound2: false, renewing: false);
 
-  HomeBloc build() {
+  HomeBloc build({Random? random}) {
     return HomeBloc(
       todayRepository: todayRepository,
       resultsRepository: resultsRepository,
@@ -33,7 +34,7 @@ void main() {
       reminderRepository: reminderRepository,
       ticks: ticks.stream,
       now: () => now,
-      random: ZeroRandom(),
+      random: random ?? ZeroRandom(),
     );
   }
 
@@ -238,6 +239,75 @@ void main() {
     await tickAt(serverNow.add(const Duration(seconds: 30)));
     verify(todayRepository.getToday).called(1);
     await bloc.close();
+  });
+
+  test('a known closure waits the usual 30 seconds', () async {
+    todayIs(today(open: openRound(), lastClosure: closure));
+    final bloc = build()..add(const HomeRefreshed());
+    await settle();
+    await settle();
+    clearInteractions(todayRepository);
+
+    await tickAt(serverNow.add(const Duration(seconds: 29)));
+    verifyNever(todayRepository.getToday);
+    await bloc.close();
+  });
+
+  test('a tick during a reading starts no second one', () async {
+    todayIs(today(open: openRound()));
+    final bloc = build()..add(const HomeRefreshed());
+    await settle();
+    await settle();
+    final reading = Completer<Today>();
+    when(todayRepository.getToday).thenAnswer((_) => reading.future);
+    clearInteractions(todayRepository);
+
+    await tickAt(serverNow.add(const Duration(seconds: 30)));
+    await tickAt(serverNow.add(const Duration(seconds: 31)));
+
+    verify(todayRepository.getToday).called(1);
+    reading.complete(today(open: openRound()));
+    await settle();
+    await bloc.close();
+  });
+
+  group('each phone draws its own delay', () {
+    Future<HomeBloc> openedLate(Today day) async {
+      todayIs(day);
+      final bloc = build(random: LastRandom())..add(const HomeRefreshed());
+      await settle();
+      await settle();
+      clearInteractions(todayRepository);
+      return bloc;
+    }
+
+    Future<void> readsAt(HomeBloc bloc, DateTime moment) async {
+      await tickAt(moment.subtract(const Duration(seconds: 1)));
+      verifyNever(todayRepository.getToday);
+      await tickAt(moment);
+      verify(todayRepository.getToday).called(1);
+      await bloc.close();
+    }
+
+    test('up to 9 seconds more than the usual 30', () async {
+      final bloc = await openedLate(today(open: openRound()));
+
+      await readsAt(bloc, serverNow.add(const Duration(seconds: 39)));
+    });
+
+    test('up to 3 seconds more than 7 after a closing', () async {
+      final closes = serverNow.add(const Duration(seconds: 20));
+      final bloc = await openedLate(today(open: openRound(closes: closes)));
+
+      await readsAt(bloc, closes.add(const Duration(seconds: 10)));
+    });
+
+    test('up to 2 seconds more than 3 while a closing is awaited', () async {
+      final closed = serverNow.subtract(const Duration(seconds: 1));
+      final bloc = await openedLate(today(open: openRound(closes: closed)));
+
+      await readsAt(bloc, serverNow.add(const Duration(seconds: 5)));
+    });
   });
 
   test('a close deadline moves the refresh just after it', () async {
@@ -531,6 +601,29 @@ void main() {
       await refresh(bloc);
 
       expect(votersOf(bloc), 13);
+      await bloc.close();
+    });
+
+    test('who signs in to vote counts at once', () async {
+      final bloc = build();
+      await refresh(bloc);
+      bloc.add(const HomeBallotOpened());
+
+      when(voteRepository.getMyDay).thenAnswer((_) async => voted);
+      await refresh(bloc);
+
+      expect(votersOf(bloc), 13);
+      await bloc.close();
+    });
+
+    test('who leaves the ballot still signed out adds nobody', () async {
+      final bloc = build();
+      await refresh(bloc);
+      bloc.add(const HomeBallotOpened());
+
+      await refresh(bloc);
+
+      expect(votersOf(bloc), 12);
       await bloc.close();
     });
 

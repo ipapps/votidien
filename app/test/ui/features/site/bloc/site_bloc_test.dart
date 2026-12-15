@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,14 +21,14 @@ void main() {
   const live = Live(round: 1, voters: 12);
   const closure = Closure(day: '2027-01-11', round: 2);
 
-  SiteBloc build() {
+  SiteBloc build({Random? random}) {
     return SiteBloc(
       todayRepository: todayRepository,
       resultsRepository: resultsRepository,
       candidateRepository: candidateRepository,
       ticks: ticks.stream,
       now: () => now,
-      random: ZeroRandom(),
+      random: random ?? ZeroRandom(),
     );
   }
 
@@ -160,6 +161,53 @@ void main() {
         (bloc.state as SiteLoaded).live,
         const Live(round: 1, voters: 12),
       );
+    });
+
+    test('who signs in to vote counts at once', () async {
+      when(votes.getMyDay).thenAnswer((_) async => null);
+      final bloc = await openedToVote();
+      when(votes.getMyDay).thenAnswer((_) async => voted);
+
+      bloc
+        ..add(const SiteBallotOpened())
+        ..add(const SiteRefreshed());
+      await settle();
+      await settle();
+
+      expect(
+        (bloc.state as SiteLoaded).live,
+        const Live(round: 1, voters: 13),
+      );
+    });
+
+    test('who leaves the ballot still signed out adds nobody', () async {
+      when(votes.getMyDay).thenAnswer((_) async => null);
+      final bloc = await openedToVote();
+
+      bloc
+        ..add(const SiteBallotOpened())
+        ..add(const SiteRefreshed());
+      await settle();
+      await settle();
+
+      expect(
+        (bloc.state as SiteLoaded).live,
+        const Live(round: 1, voters: 12),
+      );
+    });
+
+    test('a website that closes forgets what was known', () async {
+      when(votes.getMyDay).thenAnswer((_) async => voted);
+      final bloc = await openedToVote();
+      when(votes.getMyDay).thenThrow(const WebVoteClosed());
+
+      bloc.add(const SiteRefreshed());
+      await settle();
+      await settle();
+
+      final state = bloc.state as SiteLoaded;
+      expect(state.voting, SiteVoting.closed);
+      expect(state.myDay, isNull);
     });
 
     test('says that the website is closed, until it opens again', () async {
@@ -313,6 +361,109 @@ void main() {
     verify(todayRepository.getToday).called(1);
     verify(todayRepository.getLive).called(1);
     await bloc.close();
+  });
+
+  test('a known closure waits the usual 30 seconds', () async {
+    todayIs(today(open: openRound(), lastClosure: closure));
+    final bloc = await opened();
+    clearInteractions(todayRepository);
+
+    await tickAt(serverNow.add(const Duration(seconds: 29)));
+    verifyNever(todayRepository.getToday);
+    await bloc.close();
+  });
+
+  test('a tick during a reading starts no second one', () async {
+    todayIs(today(open: openRound()));
+    final bloc = await opened();
+    final reading = Completer<Today>();
+    when(todayRepository.getToday).thenAnswer((_) => reading.future);
+    clearInteractions(todayRepository);
+
+    await tickAt(serverNow.add(const Duration(seconds: 30)));
+    await tickAt(serverNow.add(const Duration(seconds: 31)));
+
+    verify(todayRepository.getToday).called(1);
+    reading.complete(today(open: openRound()));
+    await settle();
+    await bloc.close();
+  });
+
+  group('each browser draws its own delay', () {
+    Future<SiteBloc> openedLate(Today day) async {
+      todayIs(day);
+      final bloc = build(random: LastRandom())..add(const SiteRefreshed());
+      await settle();
+      await settle();
+      clearInteractions(todayRepository);
+      return bloc;
+    }
+
+    Future<void> readsAt(SiteBloc bloc, DateTime moment) async {
+      await tickAt(moment.subtract(const Duration(seconds: 1)));
+      verifyNever(todayRepository.getToday);
+      await tickAt(moment);
+      verify(todayRepository.getToday).called(1);
+      await bloc.close();
+    }
+
+    test('up to 9 seconds more than the usual 30', () async {
+      final bloc = await openedLate(today(open: openRound()));
+
+      await readsAt(bloc, serverNow.add(const Duration(seconds: 39)));
+    });
+
+    test('up to 6 seconds more than 8 after a closing', () async {
+      final closes = serverNow.add(const Duration(seconds: 20));
+      final bloc = await openedLate(today(open: openRound(closes: closes)));
+
+      await readsAt(bloc, closes.add(const Duration(seconds: 14)));
+    });
+
+    test('up to 4 seconds more than 5 while a closing is awaited', () async {
+      final closed = serverNow.subtract(const Duration(seconds: 1));
+      final bloc = await openedLate(today(open: openRound(closes: closed)));
+
+      await readsAt(bloc, serverNow.add(const Duration(seconds: 9)));
+    });
+  });
+
+  group('a loaded page awaits a vote', () {
+    SiteLoaded page({
+      bool open = true,
+      SiteVoting voting = SiteVoting.open,
+      MyDay? myDay,
+    }) {
+      return SiteLoaded(
+        today: today(open: open ? openRound() : null),
+        deadline: null,
+        live: live,
+        latest: null,
+        candidates: candidatesById,
+        history: const [],
+        voting: voting,
+        myDay: myDay,
+      );
+    }
+
+    const voted = MyDay(votedRound1: true, votedRound2: false, renewing: false);
+
+    test('from a visitor not yet signed in', () {
+      expect(page().awaitsVote, isTrue);
+    });
+
+    test('not once the visitor voted', () {
+      expect(page(myDay: voted).awaitsVote, isFalse);
+    });
+
+    test('not while the website does not vote', () {
+      expect(page(voting: SiteVoting.closed).awaitsVote, isFalse);
+      expect(page(voting: SiteVoting.none).awaitsVote, isFalse);
+    });
+
+    test('not between two rounds', () {
+      expect(page(open: false).awaitsVote, isFalse);
+    });
   });
 
   test('a close deadline moves the refresh just after it', () async {

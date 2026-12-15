@@ -56,6 +56,18 @@ class ZeroRandom implements Random {
   int nextInt(int max) => 0;
 }
 
+/// Always draws the largest value, so that a test sees how far a spread goes.
+class LastRandom implements Random {
+  @override
+  bool nextBool() => true;
+
+  @override
+  double nextDouble() => 1;
+
+  @override
+  int nextInt(int max) => max - 1;
+}
+
 Candidate candidate(
   String id, {
   String? name,

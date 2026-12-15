@@ -49,6 +49,10 @@ void main() {
   }
 
   // The token must carry the challenge, so it comes before the account.
+  test('a new page may have a session, until the server says', () {
+    expect(repository.mayBeOpen, isTrue);
+  });
+
   test('the challenge is ready before anybody picks an account', () async {
     expect(
       await repository.prepare(),

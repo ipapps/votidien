@@ -146,6 +146,15 @@ void main() {
       expect(trends.currentStreak?.evenings, 2);
     });
 
+    test('a single evening is already a record', () {
+      final trends = trendsOf([won('2027-01-01', 'alix')]);
+
+      expect(
+        trends.recordStreak,
+        const Streak(candidateId: 'alix', evenings: 1, lastDay: '2027-01-01'),
+      );
+    });
+
     test('no evening, no run', () {
       final trends = trendsOf([
         day('2027-01-01', first: {'alix': 1}),
@@ -328,6 +337,61 @@ void main() {
 
       expect(trends.gainer?.candidateId, 'zed');
       expect(trends.loser?.candidateId, 'alix');
+    });
+
+    Trends flowsOf(List<VoterFlow> daily) => trendsOf(
+      const [],
+      shifts: Shifts(
+        day: '2027-01-12',
+        daily: daily,
+        transfers: const [],
+        loyalty: const [],
+      ),
+    );
+
+    test('voters coming from several candidates add up', () {
+      final trends = flowsOf([
+        flow('alix', 'camille', 3),
+        flow('basile', 'camille', 2),
+      ]);
+
+      expect(
+        trends.gainer,
+        const Balance(candidateId: 'camille', arrived: 5, left: 0),
+      );
+      expect(
+        trends.loser,
+        const Balance(candidateId: 'alix', arrived: 0, left: 3),
+      );
+    });
+
+    test('voters leaving for several candidates add up', () {
+      final trends = flowsOf([
+        flow('alix', 'basile', 3),
+        flow('alix', 'camille', 2),
+      ]);
+
+      expect(
+        trends.loser,
+        const Balance(candidateId: 'alix', arrived: 0, left: 5),
+      );
+    });
+
+    test('a single voter is a movement', () {
+      final trends = flowsOf([flow('alix', 'basile', 1)]);
+
+      expect(trends.gainer?.candidateId, 'basile');
+      expect(trends.loser?.candidateId, 'alix');
+    });
+
+    test('as many voters won as lost is no movement', () {
+      final trends = flowsOf([
+        flow('alix', 'basile', 3),
+        flow('basile', 'alix', 3),
+      ]);
+
+      expect(trends.gainer, isNull);
+      expect(trends.loser, isNull);
     });
 
     test('voters who all stayed make no movement', () {

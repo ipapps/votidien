@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Read by tool/mutation.sh. A mutant that cannot change what the app does
+     can be killed by no test: each one is excluded here, with its reason. -->
+<mutations version="1.2">
+  <exclude>
+    <!-- alphabetical.dart: a trimmed name never starts with a space, so the
+         index of its first space is never 0, and `< 0` equals `< 1`. -->
+    <regex pattern="trimmed\.indexOf\(' '\);\s*final \(first, family\) = space &lt; 0" dotAll="true"/>
+    <!-- count_own_vote.dart: a floor equal to the count gives the same count. -->
+    <regex pattern="floor &gt; live\.voters"/>
+    <!-- site_bloc.dart: without a day read, nobody voted here, so whether a
+         renewal was counted changes nothing. -->
+    <regex pattern="\(_myDay\?\.renewing \?\? false\)"/>
+  </exclude>
+</mutations>

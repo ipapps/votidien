@@ -70,6 +70,18 @@ void main() {
     expect(round.ranking.last.shareTenths, 333);
   });
 
+  test('half a tenth is rounded up', () {
+    final round = rankDay(
+      _day(const [
+        RoundVotes(round: 1, votes: {'a': 15, 'b': 1}),
+      ]),
+      const {},
+    ).roundNumber(1)!;
+
+    expect(round.ranking.first.shareTenths, 938);
+    expect(round.ranking.last.shareTenths, 63);
+  });
+
   test('a round without any vote has empty shares', () {
     final round = rankDay(
       _day(const [

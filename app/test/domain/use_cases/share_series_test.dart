@@ -71,4 +71,17 @@ void main() {
       expect(series.map((line) => line.candidateId), 'abcde'.split(''));
     });
   });
+
+  test('a line differs by its candidate and by its shares', () {
+    const line = ShareSeries(candidateId: 'a', shares: [1, null]);
+
+    expect(line, const ShareSeries(candidateId: 'a', shares: [1, null]));
+    expect(
+      const [
+        ShareSeries(candidateId: 'b', shares: [1, null]),
+        ShareSeries(candidateId: 'a', shares: [1, 2]),
+      ],
+      everyElement(isNot(line)),
+    );
+  });
 }

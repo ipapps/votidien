@@ -70,6 +70,16 @@ void main() {
     );
   });
 
+  test('the first of the round has rank 1', () {
+    final days = [
+      day('2027-01-11', first: {'alix': 6, 'basile': 3}),
+    ];
+
+    final record = computeCandidateRecord('alix', days, noShifts, {});
+
+    expect(record.latest?.rank, 1);
+  });
+
   test('a candidate nobody chose has no rank and a share of zero', () {
     final days = [
       day('2027-01-11', first: {'alix': 6}),

@@ -43,6 +43,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   mocktail: ^1.0.5
+  mutation_test: ^1.8.1
   plugin_platform_interface: ^2.1.8
   share_plus_platform_interface: ^7.2.0
   sign_in_with_apple_platform_interface: ^2.0.0
