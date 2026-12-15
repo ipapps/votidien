@@ -450,6 +450,25 @@ void main() {
       expect(find.text('lundi 11 janvier'), findsOneWidget);
     });
 
+    testWidgets('another evening in place of the last shows at once', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        moving(
+          BarRace(frames: frames.sublist(0, 1), candidates: candidatesById),
+        ),
+      );
+
+      await tester.pumpWidget(
+        moving(
+          BarRace(frames: frames.sublist(1), candidates: candidatesById),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('lundi 11 janvier'), findsOneWidget);
+    });
+
     testWidgets('reads the evening to a screen reader', (tester) async {
       await tester.pumpWidget(
         themed(

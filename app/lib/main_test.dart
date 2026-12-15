@@ -64,33 +64,31 @@ WebSignInService localWebSignIn(
 
 const _voter = String.fromEnvironment('LOCAL_VOTER', defaultValue: '1');
 
-void main() {
+/// The voting page on the web, the app elsewhere, both on the local server.
+Widget localEntry({required bool web}) {
   final url = Uri.parse(_localUrl);
-  if (kIsWeb) {
-    runApp(
-      VotingSite(
-        repositories: VotingSiteRepositories.connect(
-          // Through the website, as in production.
-          filesUrl: Uri.base.resolve('/'),
-          apiUrl: url,
-          signIn: localWebSignIn(_voter),
-          googleClientId: 'local',
-          // A key of Cloudflare that always lets through.
-          turnstileSiteKey: '1x00000000000000000000AA',
-        ),
+  if (web) {
+    return VotingSite(
+      repositories: VotingSiteRepositories.connect(
+        // Through the website, as in production.
+        filesUrl: Uri.base.resolve('/'),
+        apiUrl: url,
+        signIn: localWebSignIn(_voter),
+        googleClientId: 'local',
+        // A key of Cloudflare that always lets through.
+        turnstileSiteKey: '1x00000000000000000000AA',
       ),
     );
-    return;
   }
 
-  runApp(
-    App(
-      repositories: Repositories.connect(
-        filesUrl: url,
-        apiUrl: url,
-        identities: const [LocalIdentity(_voter)],
-        deviceProof: const LocalDeviceProof(),
-      ),
+  return App(
+    repositories: Repositories.connect(
+      filesUrl: url,
+      apiUrl: url,
+      identities: const [LocalIdentity(_voter)],
+      deviceProof: const LocalDeviceProof(),
     ),
   );
 }
+
+void main() => runApp(localEntry(web: kIsWeb));

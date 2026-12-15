@@ -213,5 +213,9 @@ void main() {
       }
       expect(await repository.getLastChoice(round: 1), isNull);
     });
+
+    test('the ballot of the website never starts renewing', () async {
+      expect(await repository.wantsRenewal(), isFalse);
+    });
   });
 }

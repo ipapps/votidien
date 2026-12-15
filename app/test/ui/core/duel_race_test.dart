@@ -117,6 +117,42 @@ void main() {
     );
   });
 
+  testWidgets('on stripes, the name and the share sit on white', (
+    tester,
+  ) async {
+    Future<void> showBlock(int place) => tester.pumpWidget(
+      moving(
+        SizedBox(
+          width: 200,
+          height: 300,
+          child: DuelBlock(
+            candidate: alix,
+            look: lookAt(place),
+            share: 600,
+            won: 0,
+          ),
+        ),
+      ),
+    );
+    Finder labelsOf(String text) => find.descendant(
+      of: find.byType(DuelBlock),
+      matching: find.ancestor(
+        of: find.text(text),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+
+    await showBlock(14);
+    for (final text in ['Moreau', percentText(600)]) {
+      final label = tester.widget<DecoratedBox>(labelsOf(text));
+      expect((label.decoration as BoxDecoration).color, baroWhite);
+    }
+
+    await showBlock(0);
+    expect(labelsOf('Moreau'), findsNothing);
+    expect(labelsOf(percentText(600)), findsNothing);
+  });
+
   testWidgets('the date line counts the voters', (tester) async {
     await tester.pumpWidget(
       moving(DuelRace(frames: const [evening], candidates: candidatesById)),

@@ -520,6 +520,27 @@ void main() {
       expect(find.text('Tous les résultats'), findsNothing);
     });
 
+    testWidgets('wait for the first round when it is missing', (tester) async {
+      const duelOnly = DayResult(
+        day: '2027-01-11',
+        winnerId: 'alix',
+        rounds: [secondRound],
+      );
+      final state = HomeLoaded(
+        today: today(lastClosure: closure),
+        deadline: null,
+        live: null,
+        latest: duelOnly,
+        candidates: candidatesById,
+        myDay: null,
+      );
+      await pumpView(tester, state);
+
+      expect(find.text('Hier soir'), findsOneWidget);
+      expect(find.text('Résultats du 1er tour à 18h.'), findsOneWidget);
+      expect(find.byTooltip('Partager le 1er tour'), findsNothing);
+    });
+
     testWidgets('are absent before the first closure', (tester) async {
       await pumpView(tester, loaded(today()));
 

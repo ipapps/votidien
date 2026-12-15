@@ -3,6 +3,7 @@ import 'package:votidien/data/services/web_sign_in_service.dart';
 import 'package:votidien/domain/models/sign_in_provider.dart';
 import 'package:votidien/main_test.dart' as local;
 import 'package:votidien/ui/features/home/views/home_page.dart';
+import 'package:votidien/ui/features/site/views/voting_site_page.dart';
 
 void main() {
   test('the local account gives its name as a token', () async {
@@ -38,5 +39,14 @@ void main() {
     await tester.pump();
 
     expect(find.byType(HomePage), findsOneWidget);
+  });
+
+  testWidgets('on the web, the local entry point opens the voting page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(local.localEntry(web: true));
+    await tester.pump();
+
+    expect(find.byType(VotingSitePage), findsOneWidget);
   });
 }

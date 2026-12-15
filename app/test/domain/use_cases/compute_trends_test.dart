@@ -215,6 +215,16 @@ void main() {
       expect(trends.week?.fall?.candidateId, 'alix');
     });
 
+    test('the biggest fall wins over a smaller one', () {
+      final trends = trendsOf([
+        day('2027-01-05', first: {'alix': 5, 'basile': 4, 'camille': 1}),
+        day('2027-01-12', first: {'alix': 4, 'basile': 1, 'camille': 5}),
+      ]);
+
+      expect(trends.week?.fall?.candidateId, 'basile');
+      expect(trends.week?.fall?.gapTenths, -300);
+    });
+
     test('nothing moved, nothing to show', () {
       final trends = trendsOf([
         day('2027-01-05', first: {'alix': 5, 'basile': 5}),

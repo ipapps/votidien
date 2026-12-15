@@ -166,6 +166,16 @@ void main() {
     verify(() => bloc.add(const TrendsRequested())).called(1);
   });
 
+  testWidgets('coming back to the app refreshes the trends', (tester) async {
+    await pumpView(tester, const TrendsLoading());
+
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    verify(() => bloc.add(const TrendsRequested())).called(1);
+  });
+
   testWidgets('waits for a first closed round', (tester) async {
     const nothing = Trends(
       days: 0,

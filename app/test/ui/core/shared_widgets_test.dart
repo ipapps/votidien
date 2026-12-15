@@ -4,6 +4,7 @@ import 'package:votidien/ui/core/baro_button.dart';
 import 'package:votidien/ui/core/blue_panel.dart';
 import 'package:votidien/ui/core/candidate_row.dart';
 import 'package:votidien/ui/core/countdown.dart';
+import 'package:votidien/ui/core/dashed_line.dart';
 import 'package:votidien/ui/core/party_logo.dart';
 import 'package:votidien/ui/core/pills.dart';
 import 'package:votidien/ui/core/portrait.dart';
@@ -11,6 +12,7 @@ import 'package:votidien/ui/core/resume_listener.dart';
 import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/core/theme.dart';
 
+import '../../helpers/cached_image.dart';
 import '../../helpers/fixtures.dart';
 
 void main() {
@@ -67,6 +69,23 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byType(PartyLogo)), const Size(188, 40));
     });
+
+    testWidgets('a logo that arrived sits on a white plate', (tester) async {
+      final url = Uri.parse('https://cdn.test/logo.png');
+      await cacheNetworkImage(tester, url);
+
+      await tester.pumpWidget(
+        screen(PartyLogo(candidate: candidate('zoe', logoUrl: url))),
+      );
+
+      final plate = tester.widget<DecoratedBox>(
+        find.ancestor(
+          of: find.byType(RawImage),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      expect((plate.decoration as BoxDecoration).color, baroWhite);
+    });
   });
 
   group('CandidateRow', () {
@@ -111,6 +130,26 @@ void main() {
       final button = tester.widget<FilledButton>(find.byType(FilledButton));
       final background = button.style?.backgroundColor?.resolve({});
       expect(background, baroWhite);
+    });
+
+    testWidgets('a brand dresses it in its own colors', (tester) async {
+      final grey = Colors.grey.shade400;
+      await tester.pumpWidget(
+        screen(
+          BaroButton(
+            label: 'Go',
+            brand: BrandColors(fill: baroWhite, text: baroRed, stroke: grey),
+            onPressed: () {},
+          ),
+        ),
+      );
+
+      final style = tester
+          .widget<FilledButton>(find.byType(FilledButton))
+          .style;
+      expect(style?.backgroundColor?.resolve({}), baroWhite);
+      expect(style?.foregroundColor?.resolve({}), baroRed);
+      expect(style?.side?.resolve({}), BorderSide(color: grey));
     });
 
     testWidgets('live, it is red, on white as on blue', (tester) async {
@@ -379,6 +418,23 @@ void main() {
 
       expect(resumed, 0);
     });
+  });
+
+  testWidgets('a dashed line spans the width, and is never painted again', (
+    tester,
+  ) async {
+    await tester.pumpWidget(screen(const DashedLine()));
+
+    final painter = tester
+        .widget<CustomPaint>(
+          find.descendant(
+            of: find.byType(DashedLine),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .painter!;
+    expect(tester.getSize(find.byType(DashedLine)).width, 800);
+    expect(painter.shouldRepaint(painter), isFalse);
   });
 
   test('the switch of the theme follows its state', () {

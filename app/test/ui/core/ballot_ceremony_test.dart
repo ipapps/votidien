@@ -106,6 +106,33 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the envelope and the box are never drawn or cut again', (
+    tester,
+  ) async {
+    await tester.pumpWidget(moving(const BallotCeremony(name: 'Alix Moreau')));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    Iterable<T> inCeremony<T extends Widget>() => tester.widgetList<T>(
+      find.descendant(
+        of: find.byType(BallotCeremony),
+        matching: find.byType(T),
+      ),
+    );
+    final painters = [
+      for (final paint in inCeremony<CustomPaint>()) ?paint.painter,
+    ];
+    final clippers = [for (final clip in inCeremony<ClipRect>()) ?clip.clipper];
+    expect(painters, isNotEmpty);
+    expect(clippers, isNotEmpty);
+    for (final painter in painters) {
+      expect(painter.shouldRepaint(painter), isFalse);
+    }
+    for (final clipper in clippers) {
+      expect(clipper.shouldReclip(clipper), isFalse);
+    }
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a screen reader hears « A voté »', (tester) async {
     await tester.pumpWidget(
       themed(const Scaffold(body: BallotCeremony(name: 'Alix Moreau'))),

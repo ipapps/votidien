@@ -80,7 +80,9 @@ void main() {
             value: candidateRepository,
           ),
         ],
-        child: themed(const SitePage()),
+        // Built as the test runs: a constant page may be made while the
+        // tests compile, and its constructor then never counts as run.
+        child: themed(SitePage(key: UniqueKey())),
       ),
     );
     await tester.pump();
