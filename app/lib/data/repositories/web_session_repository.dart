@@ -20,6 +20,9 @@ class WebSessionRepository {
   final String _googleClientId;
   final String _turnstileSiteKey;
 
+  /// Where the votes of the website are erased, on the server it talks to.
+  Uri get erasurePage => _apiClient.erasurePage;
+
   String? _challenge;
 
   /// The account that was picked, until the check is done.

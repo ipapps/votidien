@@ -33,6 +33,10 @@ class VoteApiClient {
   final http.Client _httpClient;
   final Duration _timeoutAfter;
 
+  /// The page of the voting server where somebody without the app erases
+  /// their votes.
+  Uri get erasurePage => _baseUrl.resolve('/suppression');
+
   Map<String, String> _headers(String? token) {
     return {
       HttpHeaders.contentTypeHeader: 'application/json',

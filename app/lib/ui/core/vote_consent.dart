@@ -5,21 +5,18 @@ import 'package:votidien/ui/core/open_link.dart';
 import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/core/theme.dart';
 
-/// Where somebody without the app erases their votes.
-final Uri erasurePageUrl = Uri.parse(
-  'https://api.votidien.ipapps.dev/suppression',
-);
-
 /// A vote is a political opinion: the person agrees before the first one. The
-/// app and the website say the same thing, up to [onWeb].
+/// app and the website say the same thing, up to [erasurePage].
 class VoteConsent extends StatelessWidget {
-  const VoteConsent({this.onWeb = false, super.key});
+  const VoteConsent({this.erasurePage, super.key});
 
-  /// Adds the check of Cloudflare, and the page that erases one's votes.
-  final bool onWeb;
+  /// On the website, the page that erases one's votes. The website also adds
+  /// the check of Cloudflare.
+  final Uri? erasurePage;
 
   @override
   Widget build(BuildContext context) {
+    final onWeb = erasurePage != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -57,10 +54,10 @@ class VoteConsent extends StatelessWidget {
           'enregistrement. Vous pouvez tout effacer '
           '${onWeb ? 'à tout moment.' : 'depuis À propos.'}',
         ),
-        if (onWeb)
+        if (erasurePage case final page?)
           TextLink(
             label: 'Effacer mes votes',
-            onTap: () => unawaited(openLink(erasurePageUrl)),
+            onTap: () => unawaited(openLink(page)),
           ),
       ],
     );

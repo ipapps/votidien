@@ -198,4 +198,11 @@ void main() {
 
     expect(repository.signIn('ticket'), throwsA(isA<SignInFailed>()));
   });
+
+  test('the erasure page is the one of the voting server', () {
+    final page = Uri.parse('http://localhost:3000/suppression');
+    when(() => client.erasurePage).thenReturn(page);
+
+    expect(repository.erasurePage, page);
+  });
 }

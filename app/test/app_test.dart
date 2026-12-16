@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -185,6 +188,65 @@ void main() {
     expect(find.byType(VotingSitePage), findsOneWidget);
     final context = tester.element(find.byType(VotingSitePage));
     expect(Localizations.localeOf(context), const Locale('fr'));
+  });
+
+  group('a build without its addresses stops at once', () {
+    final missing = Uri.parse(const String.fromEnvironment('NOT_GIVEN'));
+    final files = Uri.parse('https://cdn.test/');
+    final api = Uri.parse('https://api.test/');
+
+    Repositories app({required Uri filesUrl, required Uri apiUrl}) {
+      return Repositories.connect(
+        filesUrl: filesUrl,
+        apiUrl: apiUrl,
+        identities: const [],
+        deviceProof: AppleDeviceProof(),
+      );
+    }
+
+    test('in the app', () {
+      expect(() => app(filesUrl: missing, apiUrl: api), throwsArgumentError);
+      expect(() => app(filesUrl: files, apiUrl: missing), throwsArgumentError);
+      expect(
+        () => app(filesUrl: Uri.parse('/'), apiUrl: api),
+        throwsArgumentError,
+      );
+      for (final half in [Uri(host: 'cdn.test'), Uri.parse('https:')]) {
+        expect(
+          () => app(filesUrl: half, apiUrl: api),
+          throwsArgumentError,
+          reason: '$half',
+        );
+      }
+    });
+
+    test('on the voting page', () {
+      expect(
+        () => VotingSiteRepositories.connect(
+          filesUrl: files,
+          apiUrl: missing,
+          signIn: WebSignInService(
+            appleClientId: 'dev.test.web',
+            appleReturnUrl: Uri.parse('https://votidien.test/voter/'),
+          ),
+          googleClientId: 'google-client',
+          turnstileSiteKey: 'site-key',
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('the production build is given both, in https', () {
+      final config = jsonDecode(
+        File('config/production.json').readAsStringSync(),
+      ) as Map<String, Object?>;
+      for (final key in ['FILES_URL', 'API_URL']) {
+        final address = Uri.parse(config[key]! as String);
+        expect(address.scheme, 'https', reason: key);
+        expect(address.host, isNotEmpty, reason: key);
+        expect(address.path, '/', reason: key);
+      }
+    });
   });
 
   test('the voting page connects its session to its votes', () async {

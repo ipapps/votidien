@@ -26,13 +26,18 @@ class WebSignInPage extends StatelessWidget {
       create: (context) =>
           WebSignInBloc(repository: context.read<WebSessionRepository>())
             ..add(const WebSignInStarted()),
-      child: const WebSignInView(),
+      child: WebSignInView(
+        erasurePage: context.read<WebSessionRepository>().erasurePage,
+      ),
     );
   }
 }
 
 class WebSignInView extends StatelessWidget {
-  const WebSignInView({super.key});
+  const WebSignInView({required this.erasurePage, super.key});
+
+  /// Where the votes are erased, on the server of this build.
+  final Uri erasurePage;
 
   @override
   Widget build(BuildContext context) {
@@ -44,10 +49,16 @@ class WebSignInView extends StatelessWidget {
         builder: (context, state) => switch (state) {
           WebSignInSending() || WebSignInDone() => const LoadingView(),
           WebSignInClosed() => const WebClosedView(),
-          WebSignInPreparing() => const _Consent(step: _Waiting()),
-          WebSignInReady(:final offer) => _Consent(step: _Accounts(offer)),
-          WebSignInChecking(:final check) => _Consent(step: _Check(check)),
-          WebSignInFailure() => const _Consent(step: _Retry()),
+          WebSignInPreparing() => _Consent(erasurePage, step: const _Waiting()),
+          WebSignInReady(:final offer) => _Consent(
+            erasurePage,
+            step: _Accounts(offer),
+          ),
+          WebSignInChecking(:final check) => _Consent(
+            erasurePage,
+            step: _Check(check),
+          ),
+          WebSignInFailure() => _Consent(erasurePage, step: const _Retry()),
         },
       ),
     );
@@ -56,8 +67,9 @@ class WebSignInView extends StatelessWidget {
 
 /// The consent stays on screen while the steps follow each other under it.
 class _Consent extends StatelessWidget {
-  const _Consent({required this.step});
+  const _Consent(this.erasurePage, {required this.step});
 
+  final Uri erasurePage;
   final Widget step;
 
   @override
@@ -70,7 +82,7 @@ class _Consent extends StatelessWidget {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(24),
-              children: const [VoteConsent(onWeb: true)],
+              children: [VoteConsent(erasurePage: erasurePage)],
             ),
           ),
           SafeArea(

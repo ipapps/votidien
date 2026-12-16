@@ -31,9 +31,11 @@ void main() {
   );
   const check = WebCheck(siteKey: 'site-key', proof: 'proof');
 
+  final erasurePage = Uri.parse('http://localhost:3000/suppression');
+
   Widget view() => BlocProvider<WebSignInBloc>.value(
     value: bloc,
-    child: const WebSignInView(),
+    child: WebSignInView(erasurePage: erasurePage),
   );
 
   Future<void> pumpView(WidgetTester tester, WebSignInState state) async {
@@ -46,6 +48,7 @@ void main() {
   testWidgets('the page prepares the sign-in on its own', (tester) async {
     final repository = MockWebSessionRepository();
     when(repository.prepare).thenAnswer((_) async => offer);
+    when(() => repository.erasurePage).thenReturn(erasurePage);
 
     await tester.pumpWidget(
       RepositoryProvider<WebSessionRepository>.value(
@@ -58,6 +61,10 @@ void main() {
     await tester.pump();
 
     expect(find.text('Continuer avec Apple'), findsOneWidget);
+    expect(
+      tester.widget<WebSignInView>(find.byType(WebSignInView)).erasurePage,
+      erasurePage,
+    );
   });
 
   testWidgets('the consent names Cloudflare and the erasure', (tester) async {
@@ -73,7 +80,7 @@ void main() {
     expect(find.textContaining('18 ans ou plus'), findsOneWidget);
     await tester.tap(find.text('Effacer mes votes'));
 
-    expect(launcher.opened, 'https://api.votidien.ipapps.dev/suppression');
+    expect(launcher.opened, 'http://localhost:3000/suppression');
   });
 
   testWidgets('the button of Apple opens its window', (tester) async {

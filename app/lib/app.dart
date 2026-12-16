@@ -28,6 +28,13 @@ import 'package:votidien/ui/core/web_router.dart';
 import 'package:votidien/ui/features/site/views/site_page.dart';
 import 'package:web_sign_in/web_sign_in.dart' show cookieClient;
 
+/// A build made without its addresses would read nothing and say nothing: it
+/// stops at once instead.
+Uri _given(Uri address, String name) {
+  if (address.hasScheme && address.host.isNotEmpty) return address;
+  throw ArgumentError.value(address, name, 'missing from the build');
+}
+
 /// Everything the screens read. Each entry point builds it once.
 class Repositories {
   const Repositories({
@@ -48,11 +55,14 @@ class Repositories {
   }) {
     final httpClient = http.Client();
     final filesClient = PublicFilesClient(
-      baseUrl: filesUrl,
+      baseUrl: _given(filesUrl, 'filesUrl'),
       httpClient: httpClient,
       now: DateTime.now,
     );
-    final apiClient = VoteApiClient(baseUrl: apiUrl, httpClient: httpClient);
+    final apiClient = VoteApiClient(
+      baseUrl: _given(apiUrl, 'apiUrl'),
+      httpClient: httpClient,
+    );
     final store = SecureStore.ofThisPhone();
     final session = SessionRepository(
       identities: identities,
@@ -220,7 +230,7 @@ class VotingSiteRepositories {
     required String turnstileSiteKey,
   }) {
     final apiClient = VoteApiClient(
-      baseUrl: apiUrl,
+      baseUrl: _given(apiUrl, 'apiUrl'),
       httpClient: cookieClient(),
     );
     final session = WebSessionRepository(

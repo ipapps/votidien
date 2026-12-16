@@ -8,14 +8,29 @@ import '../../helpers/still_animations.dart';
 
 const _labels = ['Direct', 'Candidats', 'Tendances', 'À propos'];
 
-/// Four branches in the order of the tabs, each one showing its address.
+/// Four branches in the order of the tabs, each one showing its address and
+/// a link to a sheet inside it.
 Widget _shell() {
   StatefulShellBranch branch(String path) {
     return StatefulShellBranch(
       routes: [
         GoRoute(
           path: path,
-          builder: (context, state) => Text('page $path'),
+          builder: (context, state) => Column(
+            children: [
+              Text('page $path'),
+              TextButton(
+                onPressed: () => context.go('${path == '/' ? '' : path}/fiche'),
+                child: Text('ouvrir $path'),
+              ),
+            ],
+          ),
+          routes: [
+            GoRoute(
+              path: 'fiche',
+              builder: (context, state) => Text('fiche $path'),
+            ),
+          ],
         ),
       ],
     );
@@ -130,5 +145,38 @@ void main() {
 
     expect(find.text('page /'), findsOneWidget);
     expectChosen(tester, 'Direct');
+  });
+
+  testWidgets('a tap on the chosen tab brings it back to its start', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_shell());
+    await tester.tap(find.text('Candidats'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ouvrir /candidats'));
+    await tester.pumpAndSettle();
+    expect(find.text('fiche /candidats'), findsOneWidget);
+
+    await tester.tap(find.text('Candidats'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('page /candidats'), findsOneWidget);
+    expect(find.text('fiche /candidats'), findsNothing);
+    expectChosen(tester, 'Candidats');
+  });
+
+  testWidgets('another tab keeps where it was left', (tester) async {
+    await tester.pumpWidget(_shell());
+    await tester.tap(find.text('Candidats'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ouvrir /candidats'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tendances'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Candidats'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('fiche /candidats'), findsOneWidget);
   });
 }

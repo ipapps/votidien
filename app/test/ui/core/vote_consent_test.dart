@@ -7,6 +7,8 @@ import '../../helpers/fake_link_launcher.dart';
 import '../../helpers/fixtures.dart';
 
 void main() {
+  final erasurePage = Uri.parse('http://localhost:3000/suppression');
+
   Future<void> pumpConsent(WidgetTester tester, Widget consent) {
     return tester.pumpWidget(
       themed(Scaffold(body: SingleChildScrollView(child: consent))),
@@ -43,7 +45,7 @@ void main() {
   });
 
   testWidgets('on the web, it adds the check of Cloudflare', (tester) async {
-    await pumpConsent(tester, const VoteConsent(onWeb: true));
+    await pumpConsent(tester, VoteConsent(erasurePage: erasurePage));
 
     expect(
       find.text('Une voix par compte, par tour et par jour'),
@@ -57,18 +59,20 @@ void main() {
     expect(find.textContaining('depuis À propos'), findsNothing);
   });
 
-  testWidgets('on the web, the erasure page opens in the browser', (
-    tester,
-  ) async {
-    final launcher = FakeLinkLauncher();
-    UrlLauncherPlatform.instance = launcher;
-    await pumpConsent(tester, const VoteConsent(onWeb: true));
+  testWidgets(
+    'on the web, the erasure page of the server opens in the browser',
+    (
+      tester,
+    ) async {
+      final launcher = FakeLinkLauncher();
+      UrlLauncherPlatform.instance = launcher;
+      await pumpConsent(tester, VoteConsent(erasurePage: erasurePage));
 
-    await tester.tap(find.text('Effacer mes votes'));
-    await tester.pump();
+      await tester.tap(find.text('Effacer mes votes'));
+      await tester.pump();
 
-    expect(launcher.opened, erasurePageUrl.toString());
-    expect(launcher.opened, 'https://api.votidien.ipapps.dev/suppression');
-    expect(launcher.mode, PreferredLaunchMode.externalApplication);
-  });
+      expect(launcher.opened, 'http://localhost:3000/suppression');
+      expect(launcher.mode, PreferredLaunchMode.externalApplication);
+    },
+  );
 }

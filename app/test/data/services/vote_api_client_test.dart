@@ -279,4 +279,10 @@ void main() {
     expect(client.fetchMyDay('t'), throwsA(isA<VoteApiException>()));
     expect(client.stopRenewal('t'), throwsA(isA<VoteApiException>()));
   });
+
+  test('the erasure page sits on the voting server', () {
+    final client = clientReturning(http.Response('', 200));
+
+    expect(client.erasurePage, Uri.parse('https://api.test/suppression'));
+  });
 }

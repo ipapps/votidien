@@ -39,6 +39,9 @@ void main() {
     ).thenAnswer((_) async => candidatesById);
     when(votes.getMyDay).thenAnswer((_) async => null);
     when(session.prepare).thenThrow(const SignInFailed());
+    when(
+      () => session.erasurePage,
+    ).thenReturn(Uri.parse('http://localhost:3000/suppression'));
 
     router = buildWebRouter();
     addTearDown(router.dispose);
@@ -89,5 +92,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(VotingSitePage), findsOneWidget);
     }
+  });
+
+  testWidgets('an unknown address leads to the day', (tester) async {
+    await pumpSite(tester);
+
+    router.go('/nulle-part');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(VotingSitePage), findsOneWidget);
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/');
   });
 }

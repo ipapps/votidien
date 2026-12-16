@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:votidien/ui/core/theme.dart';
 
-/// In the order of the branches of the router. The Historique is out of the
-/// tabs for now: its screen and its address stay, ready to come back.
+/// In the order of the branches of the router.
 const _tabs = ['Direct', 'Candidats', 'Tendances', 'À propos'];
 
 /// The tabs. Words only: the moodboard bans generic icons.
@@ -28,7 +27,11 @@ class TabShell extends StatelessWidget {
                   child: _Tab(
                     label: label,
                     selected: index == shell.currentIndex,
-                    onTap: () => shell.goBranch(index),
+                    // The chosen tab, tapped again, goes back to its start.
+                    onTap: () => shell.goBranch(
+                      index,
+                      initialLocation: index == shell.currentIndex,
+                    ),
                   ),
                 ),
             ],
