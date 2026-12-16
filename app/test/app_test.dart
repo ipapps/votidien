@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +96,41 @@ void main() {
 
     expect(repositories.session.providers, isEmpty);
   });
+  test('the session stays in the keychain of this phone', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel(
+      'plugins.it_nomads.com/flutter_secure_storage',
+    );
+    final options = <Object?>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          ..setMockMethodCallHandler(channel, (call) async {
+            options.add((call.arguments as Map<Object?, Object?>)['options']);
+            return call.method == 'readAll' ? <String, String>{} : null;
+          });
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+    final repositories = Repositories.connect(
+      filesUrl: Uri.parse('https://cdn.test'),
+      apiUrl: Uri.parse('https://api.test'),
+      identities: const [],
+      deviceProof: AppleDeviceProof(),
+    );
+
+    expect(await repositories.session.readToken(), isNull);
+
+    expect(options, isNotEmpty);
+    for (final option in options) {
+      expect(
+        (option! as Map<Object?, Object?>)['accessibility'],
+        'first_unlock_this_device',
+      );
+    }
+  });
+
   testWidgets('the website opens on the day, in French', (tester) async {
     final todayRepository = MockTodayRepository();
     final candidates = MockCandidateRepository();

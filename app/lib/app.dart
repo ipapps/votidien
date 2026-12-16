@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:votidien/data/repositories/candidate_repository.dart';
@@ -54,7 +53,7 @@ class Repositories {
       now: DateTime.now,
     );
     final apiClient = VoteApiClient(baseUrl: apiUrl, httpClient: httpClient);
-    final store = SecureStore(storage: const FlutterSecureStorage());
+    final store = SecureStore.ofThisPhone();
     final session = SessionRepository(
       identities: identities,
       deviceProof: deviceProof,
