@@ -21,15 +21,6 @@ class ResultsRepository {
   }
 
   /// Throws [ContentUnavailable] if the file cannot be loaded.
-  Future<DayVotes> getDay(String day) async {
-    try {
-      return (await _filesClient.fetchDay(day)).votes;
-    } on Exception {
-      throw const ContentUnavailable();
-    }
-  }
-
-  /// Throws [ContentUnavailable] if the file cannot be loaded.
   Future<Shifts> getShifts() async {
     try {
       return (await _filesClient.fetchShifts()).shifts;

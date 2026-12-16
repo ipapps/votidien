@@ -6,12 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:votidien/domain/models/candidate.dart';
-import 'package:votidien/domain/models/results.dart';
 import 'package:votidien/domain/models/today.dart';
 import 'package:votidien/ui/features/home/bloc/home_bloc.dart';
 import 'package:votidien/ui/features/home/views/home_page.dart';
-import 'package:votidien/ui/features/results/bloc/results_bloc.dart';
-import 'package:votidien/ui/features/results/views/results_page.dart';
 import 'package:votidien/ui/features/vote/bloc/vote_bloc.dart';
 import 'package:votidien/ui/features/vote/views/vote_page.dart';
 
@@ -21,9 +18,6 @@ import '../../helpers/routed.dart';
 class MockHomeBloc extends MockBloc<HomeEvent, HomeState> implements HomeBloc {}
 
 class MockVoteBloc extends MockBloc<VoteEvent, VoteState> implements VoteBloc {}
-
-class MockResultsBloc extends MockBloc<ResultsEvent, ResultsState>
-    implements ResultsBloc {}
 
 Future<void> _loadFont(String family, String file) async {
   final bytes = File('assets/fonts/$file').readAsBytesSync();
@@ -118,40 +112,6 @@ void main() {
 
   testWidgets('the duel holds', (tester) async {
     await pumpBallot(tester, ballot(2, [long, other]));
-
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the results hold', (tester) async {
-    const places = [
-      Place(candidateId: 'long', votes: 6, shareTenths: 1000),
-      Place(candidateId: 'other', votes: 4, shareTenths: 333),
-    ];
-    final bloc = MockResultsBloc();
-    when(() => bloc.state).thenReturn(
-      ResultsLoaded(
-        result: const DayResult(
-          day: '2027-01-11',
-          winnerId: 'long',
-          rounds: [
-            RoundResult(round: 1, voters: 10, ranking: places),
-            RoundResult(round: 2, voters: 10, ranking: places),
-          ],
-        ),
-        candidates: {long.id: long, other.id: other},
-      ),
-    );
-    smallPhone(tester);
-
-    await tester.pumpWidget(
-      routed(
-        BlocProvider<ResultsBloc>.value(
-          value: bloc,
-          child: const ResultsView(day: '2027-01-11'),
-        ),
-      ),
-    );
-    await tester.pump();
 
     expect(tester.takeException(), isNull);
   });

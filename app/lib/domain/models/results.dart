@@ -65,30 +65,3 @@ class DayResult extends Equatable {
   @override
   List<Object?> get props => [day, winnerId, rounds];
 }
-
-/// The end of one closed round, as `days/{jour}.json` gives it.
-class RoundVotes extends Equatable {
-  const RoundVotes({required this.round, required this.votes, this.blank = 0});
-
-  final int round;
-
-  /// The votes of each candidate, by candidate id.
-  final Map<String, int> votes;
-
-  /// The blank votes, which go to no candidate.
-  final int blank;
-
-  @override
-  List<Object> get props => [round, votes, blank];
-}
-
-/// The closed rounds of a day. `rankDay` rebuilds the results from them.
-class DayVotes extends Equatable {
-  const DayVotes({required this.day, required this.rounds});
-
-  final String day;
-  final List<RoundVotes> rounds;
-
-  @override
-  List<Object> get props => [day, rounds];
-}

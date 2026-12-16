@@ -4,9 +4,9 @@ import 'package:votidien/domain/models/results.dart';
 import 'package:votidien/domain/models/shifts.dart';
 import 'package:votidien/domain/models/trends.dart';
 import 'package:votidien/domain/use_cases/compute_trends.dart';
-import 'package:votidien/domain/use_cases/rank_day.dart';
 
 import '../../helpers/fixtures.dart';
+import '../../helpers/ranked_day.dart';
 
 /// Last by identifier, first by name: a tie must follow the name.
 final Candidate zed = candidate('zed', name: 'Aaron Zed');
@@ -19,16 +19,7 @@ DayResult day(
   Map<String, int>? first,
   Map<String, int>? second,
 }) {
-  return rankDay(
-    DayVotes(
-      day: date,
-      rounds: [
-        if (first != null) RoundVotes(round: 1, votes: first),
-        if (second != null) RoundVotes(round: 2, votes: second),
-      ],
-    ),
-    people,
-  );
+  return rankedDay(date, people, first: first, second: second);
 }
 
 /// An evening won by [winner] against [against].

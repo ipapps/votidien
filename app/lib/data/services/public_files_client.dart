@@ -81,10 +81,6 @@ class PublicFilesClient {
         .toList();
   }
 
-  Future<DayVotesApiModel> fetchDay(String day) async {
-    return DayVotesApiModel.fromJson(await _getJson('days/$day.json'));
-  }
-
   Future<ShiftsApiModel> fetchShifts() async {
     return ShiftsApiModel.fromJson(await _getJson('shifts.json'));
   }

@@ -5,9 +5,7 @@ import 'package:votidien/ui/core/tab_shell.dart';
 import 'package:votidien/ui/features/about/views/about_page.dart';
 import 'package:votidien/ui/features/candidates/views/candidate_page.dart';
 import 'package:votidien/ui/features/candidates/views/candidates_page.dart';
-import 'package:votidien/ui/features/history/views/history_page.dart';
 import 'package:votidien/ui/features/home/views/home_page.dart';
-import 'package:votidien/ui/features/results/views/results_page.dart';
 import 'package:votidien/ui/features/sign_in/views/sign_in_page.dart';
 import 'package:votidien/ui/features/trends/views/trends_page.dart';
 import 'package:votidien/ui/features/vote/views/vote_page.dart';
@@ -52,19 +50,12 @@ GoRouter buildRouter() {
           ),
           _tab('/tendance', const TrendsPage()),
           _tab('/a-propos', const AboutPage()),
-          // Out of the tabs for now, still at its address.
-          _tab('/historique', const HistoryPage()),
         ],
       ),
       GoRoute(path: '/vote', builder: (context, state) => const VotePage()),
       GoRoute(
         path: '/connexion',
         builder: (context, state) => const SignInPage(),
-      ),
-      GoRoute(
-        path: '/resultats/:day',
-        builder: (context, state) =>
-            ResultsPage(day: state.pathParameters['day']!),
       ),
       GoRoute(
         path: '/mise-a-jour',

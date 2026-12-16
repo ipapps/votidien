@@ -10,8 +10,7 @@ const _second = RoundResult(round: 2, voters: 8, ranking: [_place]);
 
 void main() {
   test('a round without blank votes counts none', () {
-    expect(const RoundResult(round: 1, voters: 0, ranking: []).blankVotes, 0);
-    expect(const RoundVotes(round: 1, votes: {}).blank, 0);
+    expect(_first.blankVotes, 0);
   });
 
   test('a day finds its rounds by number', () {
@@ -70,26 +69,6 @@ void main() {
         DayResult(day: '2027-01-12', winnerId: 'alix', rounds: [_first]),
         DayResult(day: '2027-01-11', winnerId: null, rounds: [_first]),
         DayResult(day: '2027-01-11', winnerId: 'alix', rounds: [_second]),
-      ]);
-    });
-
-    test('in the votes of a round', () {
-      const base = RoundVotes(round: 1, votes: {'alix': 6}, blank: 1);
-
-      expectEachFieldCounts(base, const [
-        RoundVotes(round: 2, votes: {'alix': 6}, blank: 1),
-        RoundVotes(round: 1, votes: {'alix': 7}, blank: 1),
-        RoundVotes(round: 1, votes: {'alix': 6}, blank: 2),
-      ]);
-    });
-
-    test('in the votes of a day', () {
-      const round = RoundVotes(round: 1, votes: {'alix': 6});
-      const base = DayVotes(day: '2027-01-11', rounds: [round]);
-
-      expectEachFieldCounts(base, const [
-        DayVotes(day: '2027-01-12', rounds: [round]),
-        DayVotes(day: '2027-01-11', rounds: []),
       ]);
     });
   });

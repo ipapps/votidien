@@ -8,7 +8,6 @@ import 'package:http/testing.dart';
 import 'package:votidien/data/services/public_files_client.dart';
 import 'package:votidien/domain/models/app_failures.dart';
 import 'package:votidien/domain/models/reminder.dart';
-import 'package:votidien/domain/models/results.dart';
 import 'package:votidien/domain/models/today.dart';
 
 final _deviceNow = DateTime.utc(2027, 1, 12, 9);
@@ -408,68 +407,6 @@ void main() {
       );
 
       expect(client.fetchHistory(), throwsFormatException, reason: '$part');
-    }
-  });
-
-  test('reads the votes of a day', () async {
-    final client = _clientFor(
-      'days/2027-01-12.json',
-      jsonEncode({
-        'day': '2027-01-12',
-        'rounds': [
-          {
-            'round': 1,
-            'votes': {'a': 3, 'b': 1},
-          },
-          {
-            'round': 2,
-            'votes': {'a': 2},
-            'blank': 1,
-          },
-        ],
-      }),
-    );
-
-    final votes = (await client.fetchDay('2027-01-12')).votes;
-
-    expect(
-      votes,
-      const DayVotes(
-        day: '2027-01-12',
-        rounds: [
-          RoundVotes(round: 1, votes: {'a': 3, 'b': 1}),
-          RoundVotes(round: 2, votes: {'a': 2}, blank: 1),
-        ],
-      ),
-    );
-  });
-
-  test('a broken day is refused', () {
-    const broken = <Map<String, Object?>>[
-      {'day': '2027-01-12'},
-      {
-        'day': '2027-01-12',
-        'rounds': [
-          {'round': 'un'},
-        ],
-      },
-      {
-        'day': '2027-01-12',
-        'rounds': [
-          {
-            'round': 1,
-            'votes': {'a': 'trois'},
-          },
-        ],
-      },
-    ];
-
-    for (final part in broken) {
-      expect(
-        _clientFor('days/d.json', jsonEncode(part)).fetchDay('d'),
-        throwsFormatException,
-        reason: '$part',
-      );
     }
   });
 

@@ -3,9 +3,9 @@ import 'package:votidien/domain/models/candidate_record.dart';
 import 'package:votidien/domain/models/results.dart';
 import 'package:votidien/domain/models/shifts.dart';
 import 'package:votidien/domain/use_cases/compute_candidate_record.dart';
-import 'package:votidien/domain/use_cases/rank_day.dart';
 
 import '../../helpers/fixtures.dart';
+import '../../helpers/ranked_day.dart';
 
 const noShifts = Shifts(day: null, daily: [], transfers: [], loyalty: []);
 
@@ -14,15 +14,12 @@ DayResult day(
   Map<String, int>? first,
   Map<String, int>? second,
 }) {
-  return rankDay(
-    DayVotes(
-      day: date,
-      rounds: [
-        if (first != null) RoundVotes(round: 1, votes: first, blank: 2),
-        if (second != null) RoundVotes(round: 2, votes: second),
-      ],
-    ),
+  return rankedDay(
+    date,
     candidatesById,
+    first: first,
+    second: second,
+    firstBlank: 2,
   );
 }
 

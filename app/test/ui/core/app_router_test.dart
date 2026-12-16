@@ -17,9 +17,7 @@ import 'package:votidien/ui/core/theme.dart';
 import 'package:votidien/ui/features/about/views/about_page.dart';
 import 'package:votidien/ui/features/candidates/views/candidate_page.dart';
 import 'package:votidien/ui/features/candidates/views/candidates_page.dart';
-import 'package:votidien/ui/features/history/views/history_page.dart';
 import 'package:votidien/ui/features/home/views/home_page.dart';
-import 'package:votidien/ui/features/results/views/results_page.dart';
 import 'package:votidien/ui/features/sign_in/views/sign_in_page.dart';
 import 'package:votidien/ui/features/trends/views/trends_page.dart';
 import 'package:votidien/ui/features/vote/views/vote_page.dart';
@@ -38,7 +36,6 @@ void main() {
     when(todayRepository.getToday).thenAnswer((_) async => today());
     when(results.getHistory).thenAnswer((_) async => const []);
     when(results.getShifts).thenThrow(const ContentUnavailable());
-    when(() => results.getDay(any())).thenThrow(const ContentUnavailable());
     when(candidates.getCandidates).thenAnswer((_) async => [alix]);
     when(
       candidates.getCandidatesById,
@@ -114,11 +111,8 @@ void main() {
     await pumpApp(tester);
 
     final addresses = <String, Type>{
-      // Out of the tabs for now, but still there.
-      '/historique': HistoryPage,
       '/vote': VotePage,
       '/connexion': SignInPage,
-      '/resultats/2027-01-11': ResultsPage,
     };
     for (final MapEntry(key: address, value: page) in addresses.entries) {
       router.go(address);
@@ -126,15 +120,6 @@ void main() {
 
       expect(find.byType(page), findsOneWidget, reason: address);
     }
-  });
-
-  testWidgets('an address passes its value to the screen', (tester) async {
-    await pumpApp(tester);
-
-    router.go('/resultats/2027-01-11');
-    await tester.pumpAndSettle();
-    final results = tester.widget<ResultsPage>(find.byType(ResultsPage));
-    expect(results.day, '2027-01-11');
   });
 
   testWidgets("a candidate's sheet opens under the tab bar", (tester) async {
