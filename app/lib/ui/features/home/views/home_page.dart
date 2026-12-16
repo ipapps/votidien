@@ -11,6 +11,7 @@ import 'package:votidien/data/repositories/vote_repository.dart';
 import 'package:votidien/domain/models/today.dart';
 import 'package:votidien/ui/core/blue_panel.dart';
 import 'package:votidien/ui/core/resume_listener.dart';
+import 'package:votidien/ui/core/side_by_side.dart';
 import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/features/home/bloc/home_bloc.dart';
 import 'package:votidien/ui/features/home/views/latest_results.dart';
@@ -74,32 +75,40 @@ class _Day extends StatelessWidget {
 
     final closure = state.today.lastClosure;
     final latest = state.latest;
-    return StatusBarShield(
-      child: PageColumn(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            LivePanel(state: state),
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (closure != null && latest != null) ...[
-                    LatestResults(
-                      today: state.today,
-                      day: latest,
-                      history: state.history,
-                      candidates: state.candidates,
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                ],
-              ),
+    final results = closure != null && latest != null
+        ? LatestResults(
+            today: state.today,
+            day: latest,
+            history: state.history,
+            candidates: state.candidates,
+          )
+        : null;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= sideBySideFrom) {
+          return SideBySide(
+            panel: LivePanel(state: state),
+            results: results,
+          );
+        }
+        return StatusBarShield(
+          child: PageColumn(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              // The blue of the panel runs on past the column, to the edges.
+              clipBehavior: Clip.none,
+              children: [
+                LivePanel(state: state),
+                if (results != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+                    child: results,
+                  ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

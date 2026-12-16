@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:votidien/ui/core/blue_panel.dart';
+import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/core/theme.dart';
 
 import '../../helpers/fixtures.dart';
@@ -17,6 +18,78 @@ void main() {
       ),
     );
   }
+
+  group('BluePanel on a wide screen', () {
+    void wide(WidgetTester tester, double width) {
+      tester.view
+        ..physicalSize = Size(width, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    Finder blue() {
+      return find.descendant(
+        of: find.byType(BluePanel),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).color == baroBlue,
+        ),
+      );
+    }
+
+    Widget inColumn() {
+      return screen(
+        const PageColumn(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [BluePanel(child: Text('Devant'))],
+          ),
+        ),
+      );
+    }
+
+    testWidgets('its blue runs to the edges of the screen', (tester) async {
+      wide(tester, 1032);
+      await tester.pumpWidget(inColumn());
+
+      expect(tester.getRect(blue()).left, 0);
+      expect(tester.getRect(blue()).right, 1032);
+      expect(
+        tester.getRect(find.text('Devant')).left,
+        greaterThanOrEqualTo((1032 - pageMaxWidth) / 2),
+      );
+    });
+
+    testWidgets('across the whole screen, its content keeps to the column', (
+      tester,
+    ) async {
+      wide(tester, 1032);
+      await tester.pumpWidget(
+        screen(
+          const Column(
+            children: [
+              BluePanel(child: Text('Devant')),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.getRect(blue()).width, 1032);
+      expect(
+        tester.getRect(find.text('Devant')).left,
+        (1032 - pageMaxWidth) / 2 + 24,
+      );
+    });
+
+    testWidgets('on a phone, its blue keeps to the panel', (tester) async {
+      wide(tester, 375);
+      await tester.pumpWidget(inColumn());
+
+      expect(tester.getRect(blue()), tester.getRect(find.byType(BluePanel)));
+    });
+  });
 
   group('BluePanel', () {
     testWidgets('writes its content in white', (tester) async {
@@ -44,7 +117,9 @@ void main() {
         findsOneWidget,
       );
       final stack = tester.widget<Stack>(
-        find.ancestor(of: find.text('Devant'), matching: find.byType(Stack)),
+        find
+            .ancestor(of: find.text('Devant'), matching: find.byType(Stack))
+            .first,
       );
       expect(stack.children.first, isA<Positioned>());
     });

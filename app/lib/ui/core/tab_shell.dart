@@ -19,22 +19,29 @@ class TabShell extends StatelessWidget {
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: baroLine)),
         ),
+        // On a tablet, the tabs stay under the column of the page.
         child: SafeArea(
-          child: Row(
-            children: [
-              for (final (index, label) in _tabs.indexed)
-                Expanded(
-                  child: _Tab(
-                    label: label,
-                    selected: index == shell.currentIndex,
-                    // The chosen tab, tapped again, goes back to its start.
-                    onTap: () => shell.goBranch(
-                      index,
-                      initialLocation: index == shell.currentIndex,
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: pageMaxWidth),
+              child: Row(
+                children: [
+                  for (final (index, label) in _tabs.indexed)
+                    Expanded(
+                      child: _Tab(
+                        label: label,
+                        selected: index == shell.currentIndex,
+                        // The chosen tab, tapped again, goes back to its start.
+                        onTap: () => shell.goBranch(
+                          index,
+                          initialLocation: index == shell.currentIndex,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),

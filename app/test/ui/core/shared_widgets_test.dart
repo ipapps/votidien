@@ -230,7 +230,9 @@ void main() {
         findsOneWidget,
       );
       final stack = tester.widget<Stack>(
-        find.ancestor(of: find.text('Devant'), matching: find.byType(Stack)),
+        find
+            .ancestor(of: find.text('Devant'), matching: find.byType(Stack))
+            .first,
       );
       expect(stack.children.first, isA<Positioned>());
     });

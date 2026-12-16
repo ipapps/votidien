@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:votidien/ui/core/theme.dart';
 
-/// The blue block at the top of a screen, rounded towards the content.
+/// The blue block at the top of a screen, rounded towards the content. On a
+/// wide screen, its blue runs to the edges and its content keeps to the column.
 class BluePanel extends StatelessWidget {
   const BluePanel({required this.child, this.backdrop, super.key});
 
@@ -27,18 +30,52 @@ class BluePanel extends StatelessWidget {
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(color: baroBlue, borderRadius: _shape),
-        child: switch (backdrop) {
-          final backdrop? => Stack(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // In the column of a wide screen, the blue runs on to its edges.
+          final reach = max(
+            0,
+            (MediaQuery.sizeOf(context).width - constraints.maxWidth) / 2,
+          ).toDouble();
+          return Stack(
+            clipBehavior: Clip.none,
             children: [
-              Positioned.fill(
-                child: ClipRRect(borderRadius: _shape, child: backdrop),
+              Positioned(
+                left: -reach,
+                right: -reach,
+                top: 0,
+                bottom: 0,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: baroBlue,
+                    borderRadius: _shape,
+                  ),
+                ),
               ),
-              content,
+              // However wide the panel, its content keeps to the column.
+              Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: pageMaxWidth),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Stack(
+                      children: [
+                        if (backdrop case final backdrop?)
+                          Positioned.fill(
+                            child: ClipRRect(
+                              borderRadius: _shape,
+                              child: backdrop,
+                            ),
+                          ),
+                        content,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
-          ),
-          null => content,
+          );
         },
       ),
     );

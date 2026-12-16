@@ -9,17 +9,11 @@ import 'package:votidien/data/repositories/vote_repository.dart';
 import 'package:votidien/domain/models/today.dart';
 import 'package:votidien/ui/core/blue_panel.dart';
 import 'package:votidien/ui/core/resume_listener.dart';
+import 'package:votidien/ui/core/side_by_side.dart';
 import 'package:votidien/ui/core/states.dart';
-import 'package:votidien/ui/core/theme.dart';
 import 'package:votidien/ui/features/site/bloc/site_bloc.dart';
 import 'package:votidien/ui/features/site/views/site_panel.dart';
 import 'package:votidien/ui/features/site/views/site_results.dart';
-
-/// From this width, the results sit beside the panel instead of under it.
-const _wideFrom = 900.0;
-
-/// The width of the left column on a wide screen.
-const _sideWidth = 400.0;
 
 /// [votes] is only there on the voting page.
 SiteBloc openSite(BuildContext context, {BallotRepository? votes}) {
@@ -65,7 +59,7 @@ class SiteView extends StatelessWidget {
             ),
             SiteLoaded() => LayoutBuilder(
               builder: (context, constraints) =>
-                  constraints.maxWidth < _wideFrom
+                  constraints.maxWidth < sideBySideFrom
                   ? _Narrow(state: state)
                   : _Wide(state: state),
             ),
@@ -102,6 +96,8 @@ class _Narrow extends StatelessWidget {
     return PageColumn(
       child: ListView(
         padding: EdgeInsets.zero,
+        // The blue of the panel runs on past the column, to the edges.
+        clipBehavior: Clip.none,
         children: [
           BluePanel(child: SitePanel(state: state)),
           if (results != null)
@@ -120,30 +116,9 @@ class _Wide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final results = _results(state);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(32),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: _sideWidth + 48 + pageMaxWidth,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: _sideWidth,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(32),
-                  child: BluePanel(child: SitePanel(state: state)),
-                ),
-              ),
-              const SizedBox(width: 48),
-              Expanded(child: results ?? const SizedBox.shrink()),
-            ],
-          ),
-        ),
-      ),
+    return SideBySide(
+      panel: BluePanel(child: SitePanel(state: state)),
+      results: _results(state),
     );
   }
 }

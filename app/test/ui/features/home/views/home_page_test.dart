@@ -17,10 +17,12 @@ import 'package:votidien/ui/core/duel_race.dart';
 import 'package:votidien/ui/core/french_format.dart';
 import 'package:votidien/ui/core/pills.dart';
 import 'package:votidien/ui/core/round_tabs.dart';
+import 'package:votidien/ui/core/side_by_side.dart';
 import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/features/home/bloc/home_bloc.dart';
 import 'package:votidien/ui/features/home/views/home_page.dart';
 import 'package:votidien/ui/features/home/views/latest_results.dart';
+import 'package:votidien/ui/features/home/views/live_panel.dart';
 import 'package:votidien/ui/features/home/views/open_vote.dart';
 
 import '../../../../helpers/fixtures.dart';
@@ -73,6 +75,70 @@ void main() {
   );
 
   setUp(() => bloc = MockHomeBloc());
+
+  group('on a tablet', () {
+    void width(WidgetTester tester, double width) {
+      tester.view
+        ..physicalSize = Size(width, 1032)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('from 900 wide, the day and the results stand side by side', (
+      tester,
+    ) async {
+      width(tester, 900);
+      await pumpView(
+        tester,
+        loaded(
+          today(
+            open: openRound(),
+            lastClosure: const Closure(day: '2027-01-11', round: 2),
+          ),
+          hasResults: true,
+        ),
+      );
+
+      final side = find.byType(SideBySide);
+      expect(side, findsOneWidget);
+      expect(
+        find.descendant(of: side, matching: find.byType(LivePanel)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: side, matching: find.byType(LatestResults)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('below, they follow each other in one column', (tester) async {
+      width(tester, 899);
+      await pumpView(
+        tester,
+        loaded(
+          today(
+            open: openRound(),
+            lastClosure: const Closure(day: '2027-01-11', round: 2),
+          ),
+          hasResults: true,
+        ),
+      );
+
+      expect(find.byType(SideBySide), findsNothing);
+      expect(
+        tester.getRect(find.byType(LatestResults)).top,
+        greaterThan(tester.getRect(find.byType(LivePanel)).bottom),
+      );
+    });
+
+    testWidgets('without results, the day stands alone', (tester) async {
+      width(tester, 1376);
+      await pumpView(tester, loaded(today(open: openRound())));
+
+      expect(find.byType(LivePanel), findsOneWidget);
+      expect(find.byType(LatestResults), findsNothing);
+    });
+  });
 
   testWidgets('the page loads the day on its own', (tester) async {
     final todayRepository = MockTodayRepository();

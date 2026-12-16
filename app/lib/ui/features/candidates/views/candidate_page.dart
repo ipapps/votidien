@@ -88,6 +88,8 @@ class _Sheet extends StatelessWidget {
       child: PageColumn(
         child: ListView(
           padding: EdgeInsets.zero,
+          // The blue of the header runs on past the column, to the edges.
+          clipBehavior: Clip.none,
           children: [
             CandidateHeader(candidate: candidate),
             Padding(

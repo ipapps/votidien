@@ -113,6 +113,22 @@ void main() {
     }
   });
 
+  testWidgets('on a tablet, the tabs stay under the column of the page', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1032, 1376)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_shell());
+
+    final first = tester.getCenter(find.text(_labels.first)).dx;
+    final last = tester.getCenter(find.text(_labels.last)).dx;
+    expect(first, greaterThan((1032 - pageMaxWidth) / 2));
+    expect(last, lessThan((1032 + pageMaxWidth) / 2));
+    expect((first + last) / 2, closeTo(1032 / 2, 0.5));
+  });
+
   testWidgets('the first tab is chosen at the start', (tester) async {
     await tester.pumpWidget(_shell());
 

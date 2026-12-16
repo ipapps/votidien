@@ -47,21 +47,24 @@ List<String> _cutTexts(WidgetTester tester) {
   ];
 }
 
-/// A phone, and the text size its owner asked for.
-typedef Phone = ({String name, Size size, double textScale});
+/// A screen, and the text size its owner asked for.
+typedef Screen = ({String name, Size size, double textScale});
 
-const _phones = <Phone>[
+const _screens = <Screen>[
   (
     name: 'the smallest iPhone, text ×1.5',
     size: Size(320, 568),
     textScale: 1.5,
   ),
   (name: 'an iPhone SE, text ×2', size: Size(375, 667), textScale: 2),
+  (name: 'a 13-inch iPad, upright', size: Size(1032, 1376), textScale: 1),
+  (name: 'a 13-inch iPad, sideways', size: Size(1376, 1032), textScale: 1),
+  (name: 'an Android tablet, sideways', size: Size(1280, 800), textScale: 1),
 ];
 
-/// Real long names, on small phones, with the text enlarged: a screen that
-/// overflows fails its test here. The real fonts matter, since Anton is far
-/// narrower than the square font of the tests.
+/// Real long names, on small phones with the text enlarged, and on tablets: a
+/// screen that overflows fails its test here. The real fonts matter, since
+/// Anton is far narrower than the square font of the tests.
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -78,7 +81,7 @@ void main() {
   final third = candidate('camille', name: 'Pierre-Emmanuel Saint-Exupéry');
   final everyone = {long.id: long, other.id: other, third.id: third};
 
-  for (final phone in _phones) {
+  for (final phone in _screens) {
     group(phone.name, () {
       Future<void> pumpScreen(WidgetTester tester, Widget screen) async {
         tester.view

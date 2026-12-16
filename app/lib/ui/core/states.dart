@@ -87,7 +87,8 @@ class SilenceView extends StatelessWidget {
   }
 }
 
-/// One column, however wide the screen is.
+/// One column, however wide the screen is. What runs past the column, as the
+/// blue of a panel does, is cut at the edges of the page.
 class PageColumn extends StatelessWidget {
   const PageColumn({required this.child, super.key});
 
@@ -95,10 +96,12 @@ class PageColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: pageMaxWidth),
-        child: child,
+    return ClipRect(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: pageMaxWidth),
+          child: child,
+        ),
       ),
     );
   }
