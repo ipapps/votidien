@@ -28,7 +28,6 @@ SiteBloc openSite(BuildContext context, {BallotRepository? votes}) {
     resultsRepository: context.read<ResultsRepository>(),
     candidateRepository: context.read<CandidateRepository>(),
     voteRepository: votes,
-    ticks: Stream<void>.periodic(const Duration(seconds: 1)),
     now: DateTime.now,
     random: Random(),
   )..add(const SiteRefreshed());
@@ -52,6 +51,7 @@ class SiteView extends StatelessWidget {
     final bloc = context.read<SiteBloc>();
     return ResumeListener(
       onResume: () => bloc.add(const SiteRefreshed()),
+      onSecond: () => bloc.add(const SiteTicked()),
       child: Scaffold(
         body: BlocBuilder<SiteBloc, SiteState>(
           builder: (context, state) => switch (state) {

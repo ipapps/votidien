@@ -31,6 +31,9 @@ class ReminderRepository {
   /// Null until today's file is read for the first time.
   List<Reminder>? _latest;
 
+  /// The last programming asked for.
+  Future<void> _programming = Future<void>.value();
+
   /// Reminders stay off until the person asks for them. They are a
   /// convenience: no failure here may ever break a screen or a vote.
   Future<bool> isEnabled() async {
@@ -113,8 +116,16 @@ class ReminderRepository {
     }
   }
 
+  /// Three screens program the reminders. Each programming waits for the one
+  /// before it, so that an older list never lands after a newer one.
+  Future<void> _program() {
+    final next = _programming.then((_) => _programNow());
+    _programming = next.catchError((Object _) {});
+    return next;
+  }
+
   /// Each phone draws its own delay, so they do not all open at once.
-  Future<void> _program() async {
+  Future<void> _programNow() async {
     final now = _now();
     final daily = await isEnabled() ? _latest : null;
     final renewalEnd = await _renewalEnd();

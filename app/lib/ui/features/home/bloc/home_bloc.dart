@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:bloc/bloc.dart';
@@ -35,19 +34,20 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required this._candidateRepository,
     required this._voteRepository,
     required this._reminderRepository,
-    required Stream<void> ticks,
     required this._now,
     required this._random,
   }) : super(const HomeLoading()) {
-    on<HomeRefreshed>(_onRefreshed);
     on<HomeBallotOpened>(_onBallotOpened);
-    // One second at a time: a second that comes during a read waits for it,
-    // and then finds the next read already planned.
-    on<HomeTicked>(
-      _onTicked,
-      transformer: (ticks, handle) => ticks.asyncExpand(handle),
+    on<HomeTicked>(_onTicked);
+    // One reading at a time: a refresh or a reading due during a reading
+    // waits for it, then finds the next one already planned.
+    on<HomeReading>(
+      (event, emit) => switch (event) {
+        HomeRefreshed() => _onRefreshed(emit),
+        _HomeReadingDue() => _onReadingDue(emit),
+      },
+      transformer: (readings, handle) => readings.asyncExpand(handle),
     );
-    _ticks = ticks.listen((_) => add(const HomeTicked()));
   }
 
   final TodayRepository _todayRepository;
@@ -57,18 +57,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final ReminderRepository _reminderRepository;
   final DateTime Function() _now;
   final Random _random;
-  late final StreamSubscription<void> _ticks;
 
-  @override
-  Future<void> close() async {
-    await _ticks.cancel();
-    return super.close();
-  }
-
-  Future<void> _onRefreshed(
-    HomeRefreshed event,
-    Emitter<HomeState> emit,
-  ) async {
+  Future<void> _onRefreshed(Emitter<HomeState> emit) async {
     if (state is! HomeLoaded) emit(const HomeLoading());
     await _load(emit, fresh: true);
   }
@@ -80,22 +70,29 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     }
   }
 
-  Future<void> _onTicked(HomeTicked event, Emitter<HomeState> emit) async {
+  void _onTicked(HomeTicked event, Emitter<HomeState> emit) {
     // At the second of the closing, the screen changes at once, before the
-    // results are even there.
+    // results are even there, and even during a reading.
     if (state case final HomeLoaded shown
         when !shown.closing &&
             shown.today.openRound != null &&
             _isPast(shown.deadline)) {
       emit(shown.copyWith(closing: true));
     }
+    if (_readingDue) add(const _HomeReadingDue());
+  }
+
+  Future<void> _onReadingDue(Emitter<HomeState> emit) async {
+    if (_readingDue) await _load(emit, fresh: false);
+  }
+
+  bool get _readingDue {
     final next = switch (state) {
       HomeLoaded(:final nextRefresh) ||
       HomeFailure(:final nextRefresh) => nextRefresh,
       _ => null,
     };
-    if (next == null || _now().isBefore(next)) return;
-    await _load(emit, fresh: false);
+    return next != null && !_now().isBefore(next);
   }
 
   /// A [fresh] read asks the voting server again, even on the same day.
@@ -151,12 +148,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       );
     } on UpdateRequired {
       emit(const HomeUpdateRequired());
-    } on ContentUnavailable {
+    } on Object catch (failure) {
+      // Whatever failed, the next reading comes at the usual pace, never at
+      // the next second. A failure no repository expected stays visible.
       final retry = _rhythm.retry(_now(), _random);
       emit(switch (state) {
         final HomeLoaded loaded => loaded.copyWith(nextRefresh: retry),
         _ => HomeFailure(nextRefresh: retry),
       });
+      if (failure is! ContentUnavailable) rethrow;
     }
   }
 

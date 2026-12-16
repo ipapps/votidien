@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:bloc/bloc.dart';
@@ -35,20 +34,20 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
     required this._todayRepository,
     required this._resultsRepository,
     required this._candidateRepository,
-    required Stream<void> ticks,
     required this._now,
     required this._random,
     this._voteRepository,
   }) : super(const SiteLoading()) {
-    on<SiteRefreshed>(_onRefreshed);
     on<SiteBallotOpened>(_onBallotOpened);
-    // One second at a time: a second that comes during a read waits for it,
-    // and then finds the next read already planned.
-    on<SiteTicked>(
-      _onTicked,
-      transformer: (ticks, handle) => ticks.asyncExpand(handle),
+    // One reading at a time: a refresh or a second that comes during a
+    // reading waits for it, then finds the next one already planned.
+    on<SiteReading>(
+      (event, emit) => switch (event) {
+        SiteRefreshed() => _onRefreshed(emit),
+        SiteTicked() => _onTicked(emit),
+      },
+      transformer: (readings, handle) => readings.asyncExpand(handle),
     );
-    _ticks = ticks.listen((_) => add(const SiteTicked()));
   }
 
   final TodayRepository _todayRepository;
@@ -59,18 +58,8 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
 
   /// Null for the live view, which does not vote.
   final BallotRepository? _voteRepository;
-  late final StreamSubscription<void> _ticks;
 
-  @override
-  Future<void> close() async {
-    await _ticks.cancel();
-    return super.close();
-  }
-
-  Future<void> _onRefreshed(
-    SiteRefreshed event,
-    Emitter<SiteState> emit,
-  ) async {
+  Future<void> _onRefreshed(Emitter<SiteState> emit) async {
     if (state is! SiteLoaded) emit(const SiteLoading());
     await _load(emit, fresh: true);
   }
@@ -82,7 +71,7 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
     }
   }
 
-  Future<void> _onTicked(SiteTicked event, Emitter<SiteState> emit) async {
+  Future<void> _onTicked(Emitter<SiteState> emit) async {
     final next = switch (state) {
       SiteLoaded(:final nextRefresh) ||
       SiteFailure(:final nextRefresh) => nextRefresh,
@@ -151,12 +140,15 @@ class SiteBloc extends Bloc<SiteEvent, SiteState> {
       );
     } on UpdateRequired {
       emit(const SiteUpdateRequired());
-    } on ContentUnavailable {
+    } on Object catch (failure) {
+      // Whatever failed, the next reading comes at the usual pace, never at
+      // the next second. A failure no repository expected stays visible.
       final retry = _rhythm.retry(_now(), _random);
       emit(switch (state) {
         final SiteLoaded loaded => loaded.copyWith(nextRefresh: retry),
         _ => SiteFailure(nextRefresh: retry),
       });
+      if (failure is! ContentUnavailable) rethrow;
     }
   }
 

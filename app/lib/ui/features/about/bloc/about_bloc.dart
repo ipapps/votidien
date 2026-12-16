@@ -17,10 +17,17 @@ class AboutBloc extends Bloc<AboutEvent, AboutState> {
     required this._reminderRepository,
     required this._todayRepository,
   }) : super(const AboutLoading()) {
-    on<AboutStarted>(_onStarted);
-    on<AboutRenewalStopped>(_onRenewalStopped);
-    on<AboutErasureConfirmed>(_onErasureConfirmed);
-    on<AboutRemindersChanged>(_onRemindersChanged);
+    // One action at a time: coming back to the app during an erasure waits
+    // for it, then reads the page again.
+    on<AboutEvent>(
+      (event, emit) => switch (event) {
+        AboutStarted() => _onStarted(emit),
+        AboutRenewalStopped() => _onRenewalStopped(emit),
+        AboutErasureConfirmed() => _onErasureConfirmed(emit),
+        AboutRemindersChanged(:final on) => _onRemindersChanged(on, emit),
+      },
+      transformer: (events, handle) => events.asyncExpand(handle),
+    );
   }
 
   final SessionRepository _sessionRepository;
@@ -61,14 +68,11 @@ class AboutBloc extends Bloc<AboutEvent, AboutState> {
     }
   }
 
-  Future<void> _onStarted(AboutStarted event, Emitter<AboutState> emit) async {
+  Future<void> _onStarted(Emitter<AboutState> emit) async {
     emit(await _read());
   }
 
-  Future<void> _onRenewalStopped(
-    AboutRenewalStopped event,
-    Emitter<AboutState> emit,
-  ) async {
+  Future<void> _onRenewalStopped(Emitter<AboutState> emit) async {
     await _act(
       emit,
       action: () async {
@@ -79,10 +83,7 @@ class AboutBloc extends Bloc<AboutEvent, AboutState> {
     );
   }
 
-  Future<void> _onErasureConfirmed(
-    AboutErasureConfirmed event,
-    Emitter<AboutState> emit,
-  ) async {
+  Future<void> _onErasureConfirmed(Emitter<AboutState> emit) async {
     await _act(
       emit,
       action: () async {
@@ -93,11 +94,8 @@ class AboutBloc extends Bloc<AboutEvent, AboutState> {
     );
   }
 
-  Future<void> _onRemindersChanged(
-    AboutRemindersChanged event,
-    Emitter<AboutState> emit,
-  ) async {
-    if (!event.on) {
+  Future<void> _onRemindersChanged(bool on, Emitter<AboutState> emit) async {
+    if (!on) {
       await _reminderRepository.disable();
       emit(await _read());
     } else if (await _reminderRepository.enable()) {

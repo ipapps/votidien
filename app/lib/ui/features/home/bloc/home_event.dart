@@ -7,8 +7,13 @@ sealed class HomeEvent extends Equatable {
   List<Object> get props => [];
 }
 
+/// What reads the files. One reading runs at a time, in order.
+sealed class HomeReading extends HomeEvent {
+  const HomeReading();
+}
+
 /// The screen opened, the person retried, or the app came back.
-final class HomeRefreshed extends HomeEvent {
+final class HomeRefreshed extends HomeReading {
   const HomeRefreshed();
 }
 
@@ -20,4 +25,9 @@ final class HomeBallotOpened extends HomeEvent {
 /// One second went by.
 final class HomeTicked extends HomeEvent {
   const HomeTicked();
+}
+
+/// The reading planned has come.
+final class _HomeReadingDue extends HomeReading {
+  const _HomeReadingDue();
 }

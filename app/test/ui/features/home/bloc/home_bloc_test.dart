@@ -18,7 +18,7 @@ void main() {
   late MockCandidateRepository candidateRepository;
   late MockVoteRepository voteRepository;
   late MockReminderRepository reminderRepository;
-  late StreamController<void> ticks;
+  late List<HomeBloc> built;
   late DateTime now;
 
   const live = Live(round: 1, voters: 12);
@@ -26,16 +26,17 @@ void main() {
   const voted = MyDay(votedRound1: true, votedRound2: false, renewing: false);
 
   HomeBloc build({Random? random}) {
-    return HomeBloc(
+    final bloc = HomeBloc(
       todayRepository: todayRepository,
       resultsRepository: resultsRepository,
       candidateRepository: candidateRepository,
       voteRepository: voteRepository,
       reminderRepository: reminderRepository,
-      ticks: ticks.stream,
       now: () => now,
       random: random ?? ZeroRandom(),
     );
+    built.add(bloc);
+    return bloc;
   }
 
   void todayIs(Today value) {
@@ -46,7 +47,9 @@ void main() {
 
   Future<void> tickAt(DateTime moment) async {
     now = moment;
-    ticks.add(null);
+    for (final bloc in built) {
+      if (!bloc.isClosed) bloc.add(const HomeTicked());
+    }
     await settle();
     await settle();
   }
@@ -57,7 +60,7 @@ void main() {
     candidateRepository = MockCandidateRepository();
     voteRepository = MockVoteRepository();
     reminderRepository = MockReminderRepository();
-    ticks = StreamController<void>.broadcast();
+    built = [];
     now = serverNow;
     when(
       candidateRepository.getCandidatesById,
@@ -70,8 +73,6 @@ void main() {
     when(() => reminderRepository.sync(any())).thenAnswer((_) async {});
     when(() => reminderRepository.syncRenewal(any())).thenAnswer((_) async {});
   });
-
-  tearDown(() => ticks.close());
 
   blocTest<HomeBloc, HomeState>(
     'shows the open round, its participation and the last results',
@@ -298,6 +299,67 @@ void main() {
     await bloc.close();
   });
 
+  test('a refresh during a reading waits for it', () async {
+    todayIs(today(open: openRound()));
+    final bloc = build()..add(const HomeRefreshed());
+    await settle();
+    await settle();
+    final reading = Completer<Today>();
+    when(todayRepository.getToday).thenAnswer((_) => reading.future);
+    clearInteractions(todayRepository);
+
+    await tickAt(serverNow.add(const Duration(seconds: 30)));
+    bloc.add(const HomeRefreshed());
+    await settle();
+    await settle();
+    verify(todayRepository.getToday).called(1);
+
+    todayIs(today(open: openRound()));
+    reading.complete(today(open: openRound()));
+    await pumpEventQueue();
+    verify(todayRepository.getToday).called(1);
+    await bloc.close();
+  });
+
+  test('an unexpected failure is read again later, not every second', () async {
+    // The failure escapes the bloc, so the zone catches it, and the checks
+    // run outside of it.
+    final errors = <Object>[];
+    final done = Completer<HomeBloc>();
+    unawaited(
+      runZonedGuarded(
+        () async {
+          todayIs(today(lastClosure: closure));
+          final bloc = build()..add(const HomeRefreshed());
+          await settle();
+          await settle();
+          when(resultsRepository.getHistory).thenThrow(StateError('bad file'));
+          todayIs(
+            today(lastClosure: const Closure(day: '2027-01-12', round: 1)),
+          );
+          clearInteractions(todayRepository);
+          for (var second = 30; second < 36; second++) {
+            await tickAt(serverNow.add(Duration(seconds: second)));
+          }
+          done.complete(bloc);
+        },
+        (error, _) {
+          errors.add(error);
+          if (error is! StateError) done.completeError(error);
+        },
+      ),
+    );
+    final bloc = await done.future;
+
+    verify(todayRepository.getToday).called(1);
+    expect(
+      (bloc.state as HomeLoaded).nextRefresh,
+      serverNow.add(const Duration(seconds: 60)),
+    );
+    expect(errors, [isA<StateError>()]);
+    await bloc.close();
+  });
+
   test('a tick during a reading starts no second one', () async {
     todayIs(today(open: openRound()));
     final bloc = build()..add(const HomeRefreshed());
@@ -386,6 +448,24 @@ void main() {
     await tickAt(closes);
     expect((bloc.state as HomeLoaded).closing, isTrue);
     verifyNever(todayRepository.getToday);
+    await bloc.close();
+  });
+
+  test('the closing comes at its second, even during a reading', () async {
+    final closes = serverNow.add(const Duration(seconds: 20));
+    todayIs(today(open: openRound(closes: closes)));
+    final bloc = build()..add(const HomeRefreshed());
+    await settle();
+    await settle();
+    final reading = Completer<Today>();
+    when(todayRepository.getToday).thenAnswer((_) => reading.future);
+    bloc.add(const HomeRefreshed());
+    await settle();
+
+    await tickAt(closes);
+
+    expect((bloc.state as HomeLoaded).closing, isTrue);
+    reading.complete(today(open: openRound(closes: closes)));
     await bloc.close();
   });
 
@@ -564,15 +644,6 @@ void main() {
 
     verify(voteRepository.getMyDay).called(2);
     await bloc.close();
-  });
-
-  test('closing the screen stops the ticks', () async {
-    todayIs(today());
-    final bloc = build();
-
-    await bloc.close();
-
-    expect(ticks.hasListener, isFalse);
   });
 
   group('my own vote', () {

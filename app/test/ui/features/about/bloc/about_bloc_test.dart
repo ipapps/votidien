@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -236,6 +238,27 @@ void main() {
       verifyNever(reminderRepository.enable);
     },
   );
+
+  test('coming back during an erasure waits for it', () async {
+    final erasing = Completer<void>();
+    when(voteRepository.forgetMe).thenAnswer((_) => erasing.future);
+    final bloc = build()
+      ..add(const AboutErasureConfirmed())
+      ..add(const AboutStarted());
+    await pumpEventQueue();
+
+    expect(bloc.state, const AboutLoading());
+    verifyNever(voteRepository.getMyDay);
+
+    when(voteRepository.getMyDay).thenAnswer((_) async => null);
+    erasing.complete();
+    await pumpEventQueue();
+    expect(
+      bloc.state,
+      const AboutLoaded(signedIn: false),
+    );
+    await bloc.close();
+  });
 
   test('a loaded page differs by each of its values', () {
     const page = AboutLoaded(signedIn: true);

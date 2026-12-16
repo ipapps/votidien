@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -351,6 +352,45 @@ void main() {
       when(() => service.replaceAll(any())).thenThrow(Exception('phone'));
 
       await expectLater(build().disable(), completes);
+    });
+  });
+
+  group('one programming at a time', () {
+    test('a programming waits for the one before it', () async {
+      enabled(on: false);
+      final slow = Completer<void>();
+      when(() => service.replaceAll(any())).thenAnswer((_) => slow.future);
+      final repository = build();
+      await repository.sync([opening, results]);
+      final renewal = repository.syncRenewal(end);
+      await pumpEventQueue();
+
+      enabled(on: true);
+      when(() => service.replaceAll(any())).thenAnswer((_) async {});
+      final enabling = repository.enable();
+      await pumpEventQueue();
+      verify(() => service.replaceAll(any())).called(1);
+
+      slow.complete();
+      await renewal;
+      await enabling;
+      expect(programmed().map((reminder) => reminder.kind), [
+        ReminderKind.voteOpens,
+        ReminderKind.firstResults,
+        ReminderKind.renewalEnded,
+      ]);
+    });
+
+    test('a failed programming lets the next one run', () async {
+      when(() => service.replaceAll(any())).thenThrow(Exception('refused'));
+      final repository = build();
+      await repository.sync([opening]);
+      verify(() => service.replaceAll(any())).called(1);
+      when(() => service.replaceAll(any())).thenAnswer((_) async {});
+
+      await repository.sync([opening, results]);
+
+      expect(programmed(), hasLength(2));
     });
   });
 }

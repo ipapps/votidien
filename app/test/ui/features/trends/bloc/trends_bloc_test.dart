@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:votidien/domain/models/app_failures.dart';
+import 'package:votidien/domain/models/results.dart';
 import 'package:votidien/domain/use_cases/compute_trends.dart';
 import 'package:votidien/ui/features/trends/bloc/trends_bloc.dart';
 
@@ -116,4 +119,21 @@ void main() {
     act: (bloc) => bloc.add(const TrendsMeasureSelected(FlowMeasure.loyalty)),
     expect: () => const <TrendsState>[],
   );
+
+  test('a measure picked during a refresh stays', () async {
+    final bloc = build()..add(const TrendsRequested());
+    await pumpEventQueue();
+    final reading = Completer<List<DayResult>>();
+    when(resultsRepository.getHistory).thenAnswer((_) => reading.future);
+
+    bloc
+      ..add(const TrendsRequested())
+      ..add(const TrendsMeasureSelected(FlowMeasure.loyalty));
+    await pumpEventQueue();
+    reading.complete(const [closedDay]);
+    await pumpEventQueue();
+
+    expect((bloc.state as TrendsLoaded).measure, FlowMeasure.loyalty);
+    await bloc.close();
+  });
 }

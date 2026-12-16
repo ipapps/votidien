@@ -136,6 +136,14 @@ void main() {
     verify(() => bloc.add(const HomeRefreshed())).called(1);
   });
 
+  testWidgets('each second goes to the screen while it shows', (tester) async {
+    await pumpView(tester, const HomeLoading());
+
+    await tester.pump(const Duration(seconds: 2));
+
+    verify(() => bloc.add(const HomeTicked())).called(2);
+  });
+
   testWidgets('a format too new leads to the update screen', (tester) async {
     when(() => bloc.state).thenReturn(const HomeLoading());
     whenListen(

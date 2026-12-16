@@ -4,14 +4,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:votidien/ui/core/resume_listener.dart';
 
 void main() {
-  Widget listener({required VoidCallback onResume, bool shown = true}) {
+  Widget listener({
+    required VoidCallback onResume,
+    bool shown = true,
+    VoidCallback? onSecond,
+  }) {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: TickerMode(
         enabled: shown,
-        child: ResumeListener(onResume: onResume, child: const Text('Écran')),
+        child: ResumeListener(
+          onResume: onResume,
+          onSecond: onSecond,
+          child: const Text('Écran'),
+        ),
       ),
     );
+  }
+
+  void leaveApp(WidgetTester tester) {
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+  }
+
+  void comeBack(WidgetTester tester) {
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   }
 
   void returnToApp(WidgetTester tester) {
@@ -82,6 +104,75 @@ void main() {
     returnToApp(tester);
 
     expect(resumed, 1);
+  });
+
+  testWidgets('a hidden screen is not called back when the app returns', (
+    tester,
+  ) async {
+    var resumed = 0;
+    await tester.pumpWidget(listener(onResume: () => resumed++, shown: false));
+
+    returnToApp(tester);
+
+    expect(resumed, 0);
+  });
+
+  group('the seconds', () {
+    testWidgets('pass while the screen shows', (tester) async {
+      var seconds = 0;
+      await tester.pumpWidget(
+        listener(onResume: () {}, onSecond: () => seconds++),
+      );
+
+      await tester.pump(const Duration(seconds: 3));
+
+      expect(seconds, 3);
+    });
+
+    testWidgets('stop while the tab is hidden', (tester) async {
+      var seconds = 0;
+      Future<void> show({required bool shown}) => tester.pumpWidget(
+        listener(onResume: () {}, onSecond: () => seconds++, shown: shown),
+      );
+      await show(shown: false);
+      await tester.pump(const Duration(seconds: 3));
+      expect(seconds, 0);
+
+      await show(shown: true);
+      await tester.pump(const Duration(seconds: 2));
+      expect(seconds, 2);
+
+      await show(shown: false);
+      await tester.pump(const Duration(seconds: 3));
+      expect(seconds, 2);
+    });
+
+    testWidgets('stop while the app is away', (tester) async {
+      var seconds = 0;
+      await tester.pumpWidget(
+        listener(onResume: () {}, onSecond: () => seconds++),
+      );
+
+      leaveApp(tester);
+      await tester.pump(const Duration(seconds: 3));
+      expect(seconds, 0);
+
+      comeBack(tester);
+      await tester.pump(const Duration(seconds: 2));
+      expect(seconds, 2);
+    });
+
+    testWidgets('stop with the screen', (tester) async {
+      var seconds = 0;
+      await tester.pumpWidget(
+        listener(onResume: () {}, onSecond: () => seconds++),
+      );
+      await tester.pumpWidget(const SizedBox());
+
+      await tester.pump(const Duration(seconds: 3));
+
+      expect(seconds, 0);
+    });
   });
 
   testWidgets('stops listening with the screen', (tester) async {

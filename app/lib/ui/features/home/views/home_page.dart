@@ -28,7 +28,6 @@ class HomePage extends StatelessWidget {
         candidateRepository: context.read<CandidateRepository>(),
         voteRepository: context.read<VoteRepository>(),
         reminderRepository: context.read<ReminderRepository>(),
-        ticks: Stream<void>.periodic(const Duration(seconds: 1)),
         now: DateTime.now,
         random: Random(),
       )..add(const HomeRefreshed()),
@@ -45,6 +44,7 @@ class HomeView extends StatelessWidget {
     final bloc = context.read<HomeBloc>();
     return ResumeListener(
       onResume: () => bloc.add(const HomeRefreshed()),
+      onSecond: () => bloc.add(const HomeTicked()),
       child: Scaffold(
         body: BlocConsumer<HomeBloc, HomeState>(
           listener: (context, state) {

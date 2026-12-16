@@ -7,8 +7,13 @@ sealed class SiteEvent extends Equatable {
   List<Object> get props => [];
 }
 
+/// What reads the files. One reading runs at a time, in order.
+sealed class SiteReading extends SiteEvent {
+  const SiteReading();
+}
+
 /// The page opened, the visitor retried, or the tab came back to the front.
-final class SiteRefreshed extends SiteEvent {
+final class SiteRefreshed extends SiteReading {
   const SiteRefreshed();
 }
 
@@ -18,6 +23,6 @@ final class SiteBallotOpened extends SiteEvent {
 }
 
 /// One second went by.
-final class SiteTicked extends SiteEvent {
+final class SiteTicked extends SiteReading {
   const SiteTicked();
 }

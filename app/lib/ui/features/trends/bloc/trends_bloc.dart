@@ -37,7 +37,11 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         TrendsLoaded(
           trends: computeTrends(days, shifts, candidates),
           candidates: candidates,
-          measure: shown is TrendsLoaded ? shown.measure : FlowMeasure.daily,
+          // Read after the wait: a measure picked meanwhile stays.
+          measure: switch (state) {
+            TrendsLoaded(:final measure) => measure,
+            _ => FlowMeasure.daily,
+          },
         ),
       );
     } on Exception {
