@@ -10,12 +10,18 @@ class RenewalChoice extends StatelessWidget {
   const RenewalChoice({
     required this.renew,
     required this.onChanged,
+    required this.keeps,
     super.key,
   });
 
-  static const _label = 'Reconduire pendant 7 jours';
-
   final bool renew;
+
+  /// In the duel, a running renewal keeps its candidate: the switch keeps it
+  /// or stops it.
+  final bool keeps;
+
+  String get _label =>
+      keeps ? 'Garder ma reconduction' : 'Reconduire pendant 7 jours';
 
   /// Null while the vote leaves: the switch no longer moves.
   final ValueChanged<bool>? onChanged;
@@ -86,6 +92,9 @@ class _Explanation extends StatelessWidget {
       'Vous pouvez changer de vote chaque jour. Un nouveau vote reconduit '
       'relance les 7\u{00A0}jours.';
   static const _duel = 'Au 2nd tour, il compte si votre candidat est qualifié.';
+  static const _kept =
+      'Au 2nd tour, une reconduction en cours garde son candidat : voter la '
+      'prolonge de 7\u{00A0}jours.';
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +106,7 @@ class _Explanation extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            for (final line in const [_everyDay, _change, _duel])
+            for (final line in const [_everyDay, _change, _duel, _kept])
               Text(line, style: bodyStyle(16, color: baroBlue)),
           ],
         ),

@@ -17,6 +17,7 @@ import 'package:votidien/ui/core/theme.dart';
 import 'package:votidien/ui/features/vote/bloc/vote_bloc.dart';
 import 'package:votidien/ui/features/vote/views/ballot.dart';
 import 'package:votidien/ui/features/vote/views/vote_page.dart';
+import 'package:votidien/ui/features/vote/views/voted_view.dart';
 
 import '../../../../helpers/fake_link_launcher.dart';
 import '../../../../helpers/fixtures.dart';
@@ -36,6 +37,7 @@ void main() {
     bool problem = false,
     bool withDeadline = true,
     bool renew = false,
+    bool renewalRunning = false,
   }) {
     return VoteBallot(
       day: '2027-01-12',
@@ -51,6 +53,7 @@ void main() {
       submitting: submitting,
       problem: problem,
       renew: renew,
+      renewalRunning: renewalRunning,
     );
   }
 
@@ -525,6 +528,36 @@ void main() {
       await tester.tap(find.text('Reconduire pendant 7 jours'));
 
       verify(() => bloc.add(const VoteRenewalChanged(renew: false))).called(1);
+    });
+
+    testWidgets('in the duel, a running renewal is kept and extended', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        ballot(round: 2, pickedId: 'alix', renew: true, renewalRunning: true),
+      );
+
+      expect(find.text('Garder ma reconduction'), findsOneWidget);
+      expect(find.text('reconduction prolongée de 7 jours'), findsOneWidget);
+      expect(find.text('vote reconduit sur 7 jours'), findsNothing);
+    });
+
+    testWidgets('the blue screen says an extended renewal', (tester) async {
+      await pumpView(
+        tester,
+        const VoteDone(
+          closesAt: '20:00',
+          renewing: true,
+          extendsRenewal: true,
+          offersReminders: false,
+        ),
+      );
+
+      expect(
+        tester.widget<VotedView>(find.byType(VotedView)).extendsRenewal,
+        isTrue,
+      );
     });
 
     testWidgets('the button says when the vote is renewed', (tester) async {

@@ -90,6 +90,7 @@ class VoteView extends StatelessWidget {
           VoteDone(
             :final closesAt,
             :final renewing,
+            :final extendsRenewal,
             :final offersReminders,
             :final ballotName,
           ) =>
@@ -97,6 +98,7 @@ class VoteView extends StatelessWidget {
               closesAt: closesAt,
               ballotName: ballotName,
               renewing: renewing,
+              extendsRenewal: extendsRenewal,
               offersReminders: offersReminders,
               onReminders: () => context.read<VoteBloc>().add(
                 const VoteRemindersRequested(),
@@ -167,6 +169,7 @@ class _Ballot extends StatelessWidget {
                   if (offersRenewal)
                     RenewalChoice(
                       renew: ballot.renew,
+                      keeps: ballot.keepsRenewal,
                       onChanged: ballot.submitting
                           ? null
                           : (renew) =>
@@ -182,9 +185,12 @@ class _Ballot extends StatelessWidget {
                     ),
                   BaroButton(
                     label: 'Voter',
-                    caption: offersRenewal && ballot.renew
-                        ? 'vote reconduit sur 7 jours'
-                        : null,
+                    caption: switch (offersRenewal && ballot.renew) {
+                      false => null,
+                      true when ballot.keepsRenewal =>
+                        'reconduction prolongée de 7 jours',
+                      true => 'vote reconduit sur 7 jours',
+                    },
                     live: true,
                     onPressed: ballot.choice == null || ballot.submitting
                         ? null

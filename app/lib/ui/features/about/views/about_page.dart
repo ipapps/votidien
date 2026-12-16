@@ -23,6 +23,10 @@ final Uri privacyPolicyUrl = Uri.parse(
   'https://votidien.ipapps.dev/confidentialite',
 );
 
+/// The name of the version, as `pubspec.yaml` gives it. A test keeps the two
+/// equal, so a version bumped in one place alone stops the check.
+const appVersion = '0.4.0';
+
 /// The settings of the voter, then the link to the privacy policy.
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -79,6 +83,12 @@ class AboutView extends StatelessWidget {
                           onTap: () => openLink(privacyPolicyUrl),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Version $appVersion',
+                      textAlign: TextAlign.center,
+                      style: bodyStyle(13, color: baroMuted),
                     ),
                   ],
                 ),

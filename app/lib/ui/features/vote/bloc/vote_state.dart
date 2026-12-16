@@ -57,6 +57,7 @@ final class VoteBallot extends VoteState {
     this.pickedId,
     this.blankPicked = false,
     this.renew = false,
+    this.renewalRunning = false,
     this.submitting = false,
     this.signInNeeded = false,
     this.problem = false,
@@ -78,6 +79,14 @@ final class VoteBallot extends VoteState {
   /// A blank vote is picked instead of a candidate. Never both.
   final bool blankPicked;
   final bool renew;
+
+  /// A renewal was already running when the ballot opened.
+  final bool renewalRunning;
+
+  /// The duel never changes a running renewal: voting only extends it, with
+  /// its own candidate.
+  bool get keepsRenewal => round == 2 && renewalRunning;
+
   final bool submitting;
   final bool signInNeeded;
 
@@ -120,6 +129,7 @@ final class VoteBallot extends VoteState {
       pickedId: unpick ? null : pickedId ?? this.pickedId,
       blankPicked: blankPicked ?? this.blankPicked,
       renew: renew ?? this.renew,
+      renewalRunning: renewalRunning,
       submitting: submitting ?? this.submitting,
       signInNeeded: signInNeeded ?? this.signInNeeded,
       problem: problem ?? this.problem,
@@ -137,6 +147,7 @@ final class VoteBallot extends VoteState {
     pickedId,
     blankPicked,
     renew,
+    renewalRunning,
     submitting,
     signInNeeded,
     problem,
@@ -148,11 +159,15 @@ final class VoteDone extends VoteState {
     required this.closesAt,
     required this.renewing,
     required this.offersReminders,
+    this.extendsRenewal = false,
     this.ballotName,
   });
 
   final String closesAt;
   final bool renewing;
+
+  /// The vote extended a running renewal, which keeps its candidate.
+  final bool extendsRenewal;
 
   /// The right moment to offer them, and only if they are off.
   final bool offersReminders;
@@ -162,5 +177,11 @@ final class VoteDone extends VoteState {
   final String? ballotName;
 
   @override
-  List<Object?> get props => [closesAt, renewing, offersReminders, ballotName];
+  List<Object?> get props => [
+    closesAt,
+    renewing,
+    extendsRenewal,
+    offersReminders,
+    ballotName,
+  ];
 }

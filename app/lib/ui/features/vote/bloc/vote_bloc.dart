@@ -88,6 +88,9 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
               ? null
               : await _lastChoiceOn(ballot),
           renew: await _startsRenewing(myDay),
+          // The website renews nothing, so no renewal of the app shows there.
+          renewalRunning:
+              _reminderRepository != null && (myDay?.renewing ?? false),
         ),
       );
     } on WebVoteClosed {
@@ -223,6 +226,7 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
         VoteDone(
           closesAt: ballot.closesAt,
           renewing: ballot.renew,
+          extendsRenewal: ballot.renew && ballot.keepsRenewal,
           offersReminders: !(await _reminderRepository?.isEnabled() ?? true),
           ballotName: switch (choice) {
             CandidateChoice(:final candidateId) =>

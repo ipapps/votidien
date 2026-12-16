@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -108,6 +110,29 @@ void main() {
         .dy;
     expect(reminders, lessThan(votes));
     expect(votes, lessThan(policy));
+  });
+
+  test('the version is the name of the version in pubspec.yaml', () {
+    final line = File(
+      'pubspec.yaml',
+    ).readAsLinesSync().firstWhere((line) => line.startsWith('version:'));
+    final name = line.substring('version:'.length).trim().split('+').first;
+
+    expect(appVersion, name);
+  });
+
+  testWidgets('the version of the app closes the page', (tester) async {
+    await pumpView(tester, const AboutLoaded(signedIn: true));
+
+    final version = find.text('Version $appVersion');
+    await tester.scrollUntilVisible(version, 100);
+    expect(version, findsOneWidget);
+    expect(
+      tester.getTopLeft(version).dy,
+      greaterThan(
+        tester.getTopLeft(find.text('Confidentialité et mentions légales')).dy,
+      ),
+    );
   });
 
   testWidgets('the privacy policy opens in the browser of the phone', (
