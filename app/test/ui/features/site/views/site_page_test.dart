@@ -52,9 +52,9 @@ void main() {
     await tester.pump();
   }
 
-  void wideScreen(WidgetTester tester) {
+  void wideScreen(WidgetTester tester, {double width = 1280}) {
     tester.view
-      ..physicalSize = const Size(1280, 900)
+      ..physicalSize = Size(width, 900)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
   }
@@ -314,6 +314,18 @@ void main() {
       final results = tester.getRect(find.byType(SiteResults));
       expect(results.left, greaterThan(panel.right));
       expect(results.top, lessThan(panel.bottom));
+    });
+
+    testWidgets('starts at 900 pixels wide', (tester) async {
+      wideScreen(tester, width: 900);
+      await pumpView(
+        tester,
+        loaded(today(lastClosure: closure), latest: closedDay),
+      );
+
+      final panel = tester.getRect(find.byType(SitePanel));
+      final results = tester.getRect(find.byType(SiteResults));
+      expect(results.left, greaterThan(panel.right));
     });
 
     testWidgets('leaves the right side empty during the silence', (

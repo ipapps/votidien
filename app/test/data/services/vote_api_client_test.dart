@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -242,6 +243,28 @@ void main() {
     expect(client.fetchChallenge(), throwsA(isA<TimeoutException>()));
     expect(client.fetchMyDay('t'), throwsA(isA<TimeoutException>()));
     expect(client.forgetMe('t'), throwsA(isA<TimeoutException>()));
+  });
+
+  test('a silent server is given up on after fifteen seconds', () {
+    fakeAsync((time) {
+      final client = VoteApiClient(
+        baseUrl: Uri.parse('https://api.test'),
+        httpClient: MockClient((_) => Completer<http.Response>().future),
+      );
+      Object? failure;
+      unawaited(
+        client.fetchChallenge().then<void>(
+          (_) {},
+          onError: (Object error) => failure = error,
+        ),
+      );
+
+      time.elapse(const Duration(seconds: 14));
+      expect(failure, isNull);
+
+      time.elapse(const Duration(seconds: 1));
+      expect(failure, isA<TimeoutException>());
+    });
   });
 
   test('an answer below 400 is fine', () async {

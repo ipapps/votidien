@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:votidien/ui/core/tab_shell.dart';
+import 'package:votidien/ui/core/theme.dart';
+
+import '../../helpers/still_animations.dart';
+
+const _labels = ['Direct', 'Candidats', 'Tendances', 'À propos'];
+
+/// Four branches in the order of the tabs, each one showing its address.
+Widget _shell() {
+  StatefulShellBranch branch(String path) {
+    return StatefulShellBranch(
+      routes: [
+        GoRoute(
+          path: path,
+          builder: (context, state) => Text('page $path'),
+        ),
+      ],
+    );
+  }
+
+  return MaterialApp.router(
+    theme: buildTheme(),
+    builder: stillAnimations,
+    routerConfig: GoRouter(
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, shell) => TabShell(shell: shell),
+          branches: [
+            branch('/'),
+            branch('/candidats'),
+            branch('/tendance'),
+            branch('/a-propos'),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+void main() {
+  TextStyle? styleOf(WidgetTester tester, String label) {
+    return tester.widget<Text>(find.text(label)).style;
+  }
+
+  Color markOf(WidgetTester tester, String label) {
+    final tab = find.ancestor(
+      of: find.text(label),
+      matching: find.byType(Column),
+    );
+    return tester
+        .widget<ColoredBox>(
+          find.descendant(of: tab.first, matching: find.byType(ColoredBox)),
+        )
+        .color;
+  }
+
+  void expectChosen(WidgetTester tester, String chosen) {
+    for (final label in _labels) {
+      final isChosen = label == chosen;
+      expect(
+        tester.getSemantics(find.text(label)),
+        isSemantics(label: label, isButton: true, isSelected: isChosen),
+        reason: label,
+      );
+      final style = styleOf(tester, label);
+      expect(style?.color, isChosen ? baroBlue : baroMuted, reason: label);
+      expect(
+        style?.fontWeight,
+        isChosen ? FontWeight.w700 : FontWeight.w500,
+        reason: label,
+      );
+      expect(
+        markOf(tester, label),
+        isChosen ? baroRed : Colors.transparent,
+        reason: label,
+      );
+    }
+  }
+
+  testWidgets('shows the four tabs in order, under the screen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_shell());
+
+    expect(find.text('page /'), findsOneWidget);
+    final lefts = [
+      for (final label in _labels) tester.getCenter(find.text(label)).dx,
+    ];
+    expect(lefts, orderedEquals([...lefts]..sort()));
+    for (final label in _labels) {
+      expect(
+        tester.getTopLeft(find.text(label)).dy,
+        greaterThan(tester.getBottomLeft(find.text('page /')).dy),
+      );
+    }
+  });
+
+  testWidgets('the first tab is chosen at the start', (tester) async {
+    await tester.pumpWidget(_shell());
+
+    expectChosen(tester, 'Direct');
+  });
+
+  testWidgets('a tap on a tab shows its branch and marks it', (tester) async {
+    await tester.pumpWidget(_shell());
+
+    await tester.tap(find.text('Tendances'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('page /tendance'), findsOneWidget);
+    expectChosen(tester, 'Tendances');
+
+    await tester.tap(find.text('À propos'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('page /a-propos'), findsOneWidget);
+    expectChosen(tester, 'À propos');
+
+    await tester.tap(find.text('Candidats'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('page /candidats'), findsOneWidget);
+    expectChosen(tester, 'Candidats');
+
+    await tester.tap(find.text('Direct'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('page /'), findsOneWidget);
+    expectChosen(tester, 'Direct');
+  });
+}

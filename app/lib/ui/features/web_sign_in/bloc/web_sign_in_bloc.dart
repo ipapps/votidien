@@ -65,7 +65,7 @@ class WebSignInBloc extends Bloc<WebSignInEvent, WebSignInState> {
         WebSignInChecking(_repository.identify(SignInProvider.apple, token)),
       );
     } on SignInCancelled {
-      return;
+      // The zones stay as they were.
     } on SignInFailed {
       if (state == asked) emit(const WebSignInFailure());
     }

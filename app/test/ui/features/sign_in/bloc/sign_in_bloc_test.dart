@@ -55,4 +55,24 @@ void main() {
       SignInIdle(providers: providers, failed: true),
     ],
   );
+
+  test('the idle state starts without a failure', () {
+    expect(
+      build().state,
+      isA<SignInIdle>().having((state) => state.failed, 'failed', isFalse),
+    );
+  });
+
+  test('the ways to sign in and the failure each tell two states apart', () {
+    const idle = SignInIdle(providers: providers);
+
+    expect(
+      const SignInIdle(providers: [SignInProvider.apple]),
+      isNot(idle),
+    );
+    expect(
+      const SignInIdle(providers: providers, failed: true),
+      isNot(idle),
+    );
+  });
 }

@@ -153,6 +153,53 @@ void main() {
     expect(labelsOf(percentText(600)), findsNothing);
   });
 
+  testWidgets('the two rectangles run edge to edge, apart in the middle', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      moving(DuelRace(frames: const [evening], candidates: candidatesById)),
+    );
+
+    final bar = tester.getRect(
+      find.ancestor(of: blockOf('alix'), matching: find.byType(Stack)).first,
+    );
+    final winner = tester.getRect(blockOf('alix'));
+    final other = tester.getRect(blockOf('basile'));
+    expect(winner.left, closeTo(bar.left, 0.01));
+    expect(other.right, closeTo(bar.right, 0.01));
+    expect(winner.right, lessThan(other.left));
+  });
+
+  testWidgets('blank votes are counted under the evening', (tester) async {
+    await tester.pumpWidget(
+      moving(
+        DuelRace(
+          frames: const [
+            DuelFrame(
+              day: '2027-01-11',
+              places: [('alix', 600), ('basile', 400)],
+              voters: 1000,
+              blankVotes: 50,
+            ),
+          ],
+          candidates: candidatesById,
+        ),
+      ),
+    );
+
+    expect(find.text(blankText(50, 1000)), findsOneWidget);
+  });
+
+  testWidgets('an evening without a blank vote says nothing of them', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      moving(DuelRace(frames: const [evening], candidates: candidatesById)),
+    );
+
+    expect(find.textContaining('Votes blancs'), findsNothing);
+  });
+
   testWidgets('the date line counts the voters', (tester) async {
     await tester.pumpWidget(
       moving(DuelRace(frames: const [evening], candidates: candidatesById)),

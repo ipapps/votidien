@@ -122,7 +122,8 @@ class _DayStripState extends State<DayStrip> {
           children: [
             for (final (index, segment) in segments.indexed)
               Expanded(
-                flex: segments.length > 1 && segment.round == 1 ? 3 : 2,
+                // Beside the duel, the first round takes more room.
+                flex: segment.round == 1 ? 3 : 2,
                 child: _Segment(
                   segment: segment,
                   progress: progressOf(segment, widget.deadline, now),

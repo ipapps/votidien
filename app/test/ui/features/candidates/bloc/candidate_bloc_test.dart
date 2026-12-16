@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:votidien/domain/models/app_failures.dart';
+import 'package:votidien/domain/models/candidate.dart';
 import 'package:votidien/domain/use_cases/compute_candidate_record.dart';
 import 'package:votidien/ui/features/candidates/bloc/candidate_bloc.dart';
 
@@ -84,4 +85,28 @@ void main() {
     act: (bloc) => bloc.add(const CandidateRequested()),
     expect: () => <CandidateState>[],
   );
+
+  test('each field tells two loaded sheets apart', () {
+    CandidateLoaded build({
+      Candidate? candidate,
+      String recordOf = 'alix',
+      Map<String, Candidate>? candidates,
+    }) {
+      return CandidateLoaded(
+        candidate: candidate ?? alix,
+        record: computeCandidateRecord(
+          recordOf,
+          const [closedDay],
+          shiftsOfDay,
+          candidatesById,
+        ),
+        candidates: candidates ?? candidatesById,
+      );
+    }
+
+    expect(build(), build());
+    expect(build(candidate: basile), isNot(build()));
+    expect(build(recordOf: 'basile'), isNot(build()));
+    expect(build(candidates: const {}), isNot(build()));
+  });
 }

@@ -158,6 +158,13 @@ void main() {
     expect(find.byType(LoadingView), findsOneWidget);
   });
 
+  testWidgets('a tab of its own has no back button', (tester) async {
+    await pumpView(tester, const TrendsLoading());
+
+    expect(find.text('Tendances'), findsOneWidget);
+    expect(find.byTooltip('Retour'), findsNothing);
+  });
+
   testWidgets('retries after a failure', (tester) async {
     await pumpView(tester, const TrendsFailure());
 

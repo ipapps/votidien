@@ -68,9 +68,13 @@ Future<Uint8List?> captureOffscreen(
     image.dispose();
     return bytes?.buffer.asUint8List();
   } finally {
+    // An empty widget only marks the tree dirty: the rebuild takes the card
+    // down, so that its states and images are let go.
     RenderObjectToWidgetAdapter<RenderBox>(
       container: boundary,
     ).attachToRenderTree(buildOwner, root);
-    buildOwner.finalizeTree();
+    buildOwner
+      ..buildScope(root)
+      ..finalizeTree();
   }
 }

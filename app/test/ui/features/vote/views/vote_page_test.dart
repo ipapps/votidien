@@ -478,6 +478,31 @@ void main() {
       verify(() => bloc.add(const VoteSubmitted())).called(1);
     });
 
+    testWidgets('the button is red, the colour of the open vote', (
+      tester,
+    ) async {
+      await pumpView(tester, ballot(pickedId: 'alix'));
+
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Voter'),
+      );
+      expect(button.style?.backgroundColor?.resolve({}), baroRed);
+    });
+
+    testWidgets('the button keeps clear of the bottom edge only', (
+      tester,
+    ) async {
+      await pumpView(tester, ballot(pickedId: 'alix'));
+
+      final area = tester.widget<SafeArea>(
+        find
+            .ancestor(of: find.text('Voter'), matching: find.byType(SafeArea))
+            .first,
+      );
+      expect(area.top, isFalse);
+      expect(area.bottom, isTrue);
+    });
+
     testWidgets('nothing can be sent twice', (tester) async {
       await pumpView(tester, ballot(pickedId: 'alix', submitting: true));
 

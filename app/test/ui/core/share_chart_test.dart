@@ -193,6 +193,64 @@ void main() {
       expect(find.text('premier'), findsOneWidget);
       expect(find.text('30 %'), findsOneWidget);
     });
+
+    testWidgets('no label at the far end of an axis', (tester) async {
+      await pump(
+        tester,
+        [
+          chartLine(shares: const [300, 400]),
+        ],
+        const ['premier', 'dernier'],
+      );
+
+      expect(find.text('40 %'), findsOneWidget);
+      expect(find.text('50 %'), findsNothing);
+      expect(find.text('dernier'), findsNothing);
+    });
+
+    testWidgets('no frame and no vertical line around the curves', (
+      tester,
+    ) async {
+      final data = await pump(
+        tester,
+        [
+          chartLine(shares: const [300, 400]),
+        ],
+        const ['a', 'b'],
+      );
+
+      expect(data.borderData.show, isFalse);
+      expect(data.gridData.drawVerticalLine, isFalse);
+      expect(data.gridData.drawHorizontalLine, isTrue);
+    });
+
+    testWidgets('a tooltip stays inside the chart', (tester) async {
+      final data = await pump(
+        tester,
+        [
+          chartLine(shares: const [300, 400]),
+        ],
+        const ['a', 'b'],
+      );
+
+      final tooltip = data.lineTouchData.touchTooltipData;
+      expect(tooltip.fitInsideHorizontally, isTrue);
+      expect(tooltip.fitInsideVertically, isTrue);
+    });
+
+    testWidgets('a line has round ends and round turns', (tester) async {
+      final data = await pump(
+        tester,
+        [
+          chartLine(shares: const [300, 400, 350]),
+        ],
+        const ['a', 'b', 'c'],
+      );
+
+      final bar = data.lineBarsData.single;
+      expect(bar.isStrokeCapRound, isTrue);
+      expect(bar.isStrokeJoinRound, isTrue);
+    });
   });
 
   testWidgets('the legend names each line', (tester) async {

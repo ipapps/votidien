@@ -98,6 +98,23 @@ void main() {
     verify(() => bloc.add(const WebSignInGoogleAnswered('id'))).called(1);
   });
 
+  testWidgets('the buttons keep clear of the bottom edge only', (
+    tester,
+  ) async {
+    await pumpView(tester, const WebSignInReady(offer));
+
+    final area = tester.widget<SafeArea>(
+      find
+          .ancestor(
+            of: find.text('Continuer avec Apple'),
+            matching: find.byType(SafeArea),
+          )
+          .first,
+    );
+    expect(area.top, isFalse);
+    expect(area.bottom, isTrue);
+  });
+
   testWidgets('both buttons have the same size', (tester) async {
     await pumpView(tester, const WebSignInReady(offer));
 

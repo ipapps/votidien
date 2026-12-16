@@ -164,6 +164,23 @@ void main() {
     expect(find.text('La connexion a échoué. Réessayez.'), findsOneWidget);
   });
 
+  testWidgets('the buttons keep clear of the bottom edge only', (
+    tester,
+  ) async {
+    await pumpView(tester, const SignInIdle(providers: providers));
+
+    final area = tester.widget<SafeArea>(
+      find
+          .ancestor(
+            of: find.text('Continuer avec Apple'),
+            matching: find.byType(SafeArea),
+          )
+          .first,
+    );
+    expect(area.top, isFalse);
+    expect(area.bottom, isTrue);
+  });
+
   testWidgets('shows a progress indicator while working', (tester) async {
     await pumpView(tester, const SignInWorking());
 

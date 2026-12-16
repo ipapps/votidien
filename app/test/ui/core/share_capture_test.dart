@@ -1,6 +1,7 @@
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:votidien/ui/core/share_capture.dart';
@@ -82,4 +83,76 @@ void main() {
       expect(drawn, isTrue);
     });
   });
+
+  testWidgets('lets go of the picture it drew', (tester) async {
+    final context = await contextOnScreen(tester);
+    final created = Set<ui.Image>.identity();
+    final disposed = Set<ui.Image>.identity();
+    void listen(ObjectEvent event) {
+      if (event.object case final ui.Image image) {
+        switch (event) {
+          case ObjectCreated():
+            created.add(image);
+          case ObjectDisposed():
+            disposed.add(image);
+        }
+      }
+    }
+
+    FlutterMemoryAllocations.instance.addListener(listen);
+    addTearDown(() => FlutterMemoryAllocations.instance.removeListener(listen));
+
+    await tester.runAsync(() async {
+      await captureOffscreen(
+        context,
+        card: const SizedBox(height: 10),
+        width: 10,
+      );
+    });
+
+    expect(created, isNotEmpty);
+    expect(disposed, containsAll(created));
+  });
+
+  testWidgets('takes down the tree it built', (tester) async {
+    final context = await contextOnScreen(tester);
+    final events = <String>[];
+
+    await tester.runAsync(() async {
+      await captureOffscreen(
+        context,
+        card: _Probe(events),
+        width: 10,
+      );
+    });
+
+    expect(events, ['init', 'dispose']);
+  });
+}
+
+/// Writes down when the capture builds it and when it takes it down.
+class _Probe extends StatefulWidget {
+  const _Probe(this.events);
+
+  final List<String> events;
+
+  @override
+  State<_Probe> createState() => _ProbeState();
+}
+
+class _ProbeState extends State<_Probe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.events.add('init');
+  }
+
+  @override
+  void dispose() {
+    widget.events.add('dispose');
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(height: 10);
 }

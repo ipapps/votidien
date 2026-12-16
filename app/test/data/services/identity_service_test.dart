@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mocktail/mocktail.dart';
@@ -86,6 +88,25 @@ void main() {
       verify(
         () => google.initialize(clientId: 'ios', serverClientId: 'server'),
       ).called(1);
+    });
+
+    test('waits for the initialization before asking Google', () async {
+      final initialized = Completer<void>();
+      when(
+        () => google.initialize(clientId: 'ios', serverClientId: 'server'),
+      ).thenAnswer((_) => initialized.future);
+      when(google.authenticate).thenAnswer((_) async => account);
+      when(
+        () => account.authentication,
+      ).thenReturn(const GoogleSignInAuthentication(idToken: 'token'));
+
+      final token = service.requestIdToken();
+      await pumpEventQueue();
+      verifyNever(google.authenticate);
+
+      initialized.complete();
+      expect(await token, 'token');
+      verify(google.authenticate).called(1);
     });
 
     test('a closed window is a cancellation', () {

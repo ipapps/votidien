@@ -36,11 +36,13 @@ void main() {
     expect(signedPointsText(42), '+4,2 points');
     expect(signedPointsText(-42), '−4,2 points');
     expect(signedPointsText(-5), '−0,5 point');
+    expect(signedPointsText(0), '+0,0\u00A0point');
   });
 
   test('a signed number keeps its thousands', () {
     expect(signedText(34), '+34');
     expect(signedText(-1234), '−1 234');
+    expect(signedText(0), '+0');
   });
 
   test('a count keeps the singular under two', () {
@@ -110,6 +112,11 @@ void main() {
     expect(
       blankText(1, 3),
       'Votes blancs\u00a0: ${percentText(333)} des votants',
+    );
+    // Half a tenth rounds up.
+    expect(
+      blankText(1, 2000),
+      'Votes blancs\u00a0: ${percentText(1)} des votants',
     );
     expect(
       blankText(0, 0),

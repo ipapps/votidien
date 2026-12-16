@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:votidien/app.dart';
 import 'package:votidien/data/services/device_proof_service.dart';
@@ -59,6 +60,31 @@ void main() {
     );
   });
 
+  testWidgets('shows no debug ribbon, for the store captures', (tester) async {
+    await tester.pumpWidget(App(repositories: mocked()));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CheckedModeBanner), findsNothing);
+  });
+
+  testWidgets('closing the app lets its router go', (tester) async {
+    await tester.pumpWidget(App(repositories: mocked()));
+    await tester.pumpAndSettle();
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    final router = app.routerConfig! as GoRouter;
+    expect(
+      ChangeNotifier.debugAssertNotDisposed(router.routerDelegate),
+      isTrue,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+
+    expect(
+      () => ChangeNotifier.debugAssertNotDisposed(router.routerDelegate),
+      throwsFlutterError,
+    );
+  });
+
   test('connects every repository', () {
     final repositories = Repositories.connect(
       filesUrl: Uri.parse('https://cdn.test'),
@@ -93,6 +119,7 @@ void main() {
     final context = tester.element(find.byType(SitePage));
     expect(Localizations.localeOf(context), const Locale('fr'));
     expect(find.text('Vote fermé'), findsOneWidget);
+    expect(find.byType(CheckedModeBanner), findsNothing);
   });
 
   testWidgets('the voting page opens on the day, in French', (tester) async {

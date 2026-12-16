@@ -59,4 +59,24 @@ void main() {
     act: (bloc) => bloc.add(const ResultsRequested('2027-01-11')),
     expect: () => const [ResultsLoading(), ResultsFailure()],
   );
+
+  test('the result and the candidates each tell two loaded states apart', () {
+    final loaded = ResultsLoaded(
+      result: closedDay,
+      candidates: candidatesById,
+    );
+
+    expect(
+      ResultsLoaded(result: closedDay, candidates: candidatesById),
+      loaded,
+    );
+    expect(
+      ResultsLoaded(result: dayWithFirstRound, candidates: candidatesById),
+      isNot(loaded),
+    );
+    expect(
+      const ResultsLoaded(result: closedDay, candidates: {}),
+      isNot(loaded),
+    );
+  });
 }

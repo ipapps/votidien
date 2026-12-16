@@ -40,6 +40,7 @@ dev_dependencies:
   bloc_test: ^10.0.0
   # 0.1.0-dev.25 needs Dart 3.12. Move up with the Flutter SDK.
   bloc_tools: 0.1.0-dev.25
+  fake_async: ^1.3.3
   flutter_test:
     sdk: flutter
   mocktail: ^1.0.5

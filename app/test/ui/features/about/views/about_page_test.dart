@@ -69,6 +69,13 @@ void main() {
     expect(find.text('8h / 18h / 20h'), findsOneWidget);
   });
 
+  testWidgets('a tab of its own has no back button', (tester) async {
+    await pumpView(tester, const AboutLoading());
+
+    expect(find.text('À propos'), findsOneWidget);
+    expect(find.byTooltip('Retour'), findsNothing);
+  });
+
   testWidgets('leaves the long texts to the privacy policy', (tester) async {
     await pumpView(tester, const AboutLoading());
 

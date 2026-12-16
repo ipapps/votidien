@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:votidien/ui/core/day_strip.dart';
 import 'package:votidien/ui/core/pills.dart';
+import 'package:votidien/ui/core/theme.dart';
 
 import '../../helpers/fixtures.dart';
 
@@ -57,6 +59,7 @@ void main() {
         step: RoundStep.live,
       );
       expect(progressOf(empty, DateTime(2027, 1, 12, 18), now), 0);
+      expect(progressOf(empty, DateTime(2027, 1, 12, 9), now), 0);
     });
   });
 
@@ -100,6 +103,63 @@ void main() {
         second(RoundStep.done),
       ]);
       expect(find.byType(LiveDot), findsNothing);
+    });
+
+    testWidgets('a round to come is named in a fainter white', (tester) async {
+      await pump(tester, [first, second(RoundStep.coming)]);
+
+      Color? colorOf(String text) =>
+          tester.widget<Text>(find.text(text)).style?.color;
+      expect(colorOf('1er tour'), baroWhite);
+      expect(colorOf('2nd tour'), isNot(baroWhite));
+      expect(colorOf('2nd tour')?.a, lessThan(baroWhite.a));
+    });
+
+    testWidgets('the live round fills in red, a round over in white', (
+      tester,
+    ) async {
+      await pump(tester, [
+        const DaySegment(
+          round: 1,
+          opens: '08:00',
+          closes: '18:00',
+          step: RoundStep.done,
+        ),
+        second(RoundStep.live),
+      ]);
+
+      final fills = tester.widgetList<DecoratedBox>(
+        find.descendant(
+          of: find.byType(FractionallySizedBox),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      expect(
+        fills.map((fill) => (fill.decoration as BoxDecoration).color),
+        [baroWhite, baroRed],
+      );
+    });
+
+    testWidgets('the memory tracker sees the strip come and go', (
+      tester,
+    ) async {
+      final seen = <ObjectEvent>[];
+      void track(ObjectEvent event) {
+        if (event.object is State<DayStrip>) seen.add(event);
+      }
+
+      FlutterMemoryAllocations.instance.addListener(track);
+      addTearDown(
+        () => FlutterMemoryAllocations.instance.removeListener(track),
+      );
+
+      await pump(tester, [first, second(RoundStep.coming)]);
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      expect(seen.map((event) => event.runtimeType), [
+        ObjectCreated,
+        ObjectDisposed,
+      ]);
     });
 
     testWidgets('the first round is wider than the second', (tester) async {

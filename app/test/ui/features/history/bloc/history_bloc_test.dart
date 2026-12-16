@@ -47,4 +47,24 @@ void main() {
     act: (bloc) => bloc.add(const HistoryRequested()),
     expect: () => const [HistoryLoading(), HistoryFailure()],
   );
+
+  test('the days and the candidates each tell two loaded states apart', () {
+    final loaded = HistoryLoaded(
+      days: const [closedDay],
+      candidates: candidatesById,
+    );
+
+    expect(
+      HistoryLoaded(days: const [closedDay], candidates: candidatesById),
+      loaded,
+    );
+    expect(
+      HistoryLoaded(days: const [], candidates: candidatesById),
+      isNot(loaded),
+    );
+    expect(
+      const HistoryLoaded(days: [closedDay], candidates: {}),
+      isNot(loaded),
+    );
+  });
 }

@@ -91,6 +91,38 @@ void main() {
       expect((box.decoration as BoxDecoration).color, lookAt(7).tint);
     });
 
+    Finder stripes() => find.descendant(
+      of: find.byType(LookBar),
+      matching: find.byType(CustomPaint),
+    );
+
+    testWidgets('stripes of the hue run over its tint', (tester) async {
+      final look = lookAt(14);
+      await pumpBar(tester, look);
+
+      expect(
+        tester.renderObject(stripes()),
+        paints
+          ..rect(color: look.tint)
+          ..line(color: look.hue),
+      );
+    });
+
+    testWidgets('stripes are drawn again for a new hue, and only then', (
+      tester,
+    ) async {
+      CustomPainter painter() => tester.widget<CustomPaint>(stripes()).painter!;
+      await pumpBar(tester, lookAt(14));
+      final first = painter();
+      await pumpBar(tester, lookAt(14));
+      final same = painter();
+      await pumpBar(tester, lookAt(15));
+      final other = painter();
+
+      expect(same.shouldRepaint(first), isFalse);
+      expect(other.shouldRepaint(same), isTrue);
+    });
+
     testWidgets('a striped bar paints its stripes', (tester) async {
       await pumpBar(tester, lookAt(14));
       await pumpBar(tester, lookAt(15));

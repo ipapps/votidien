@@ -234,6 +234,22 @@ void main() {
       expect(trends.week?.fall?.gapTenths, -300);
     });
 
+    test('a single tenth is already a move', () {
+      final trends = trendsOf([
+        day('2027-01-05', first: {'alix': 500, 'basile': 500}),
+        day('2027-01-12', first: {'alix': 501, 'basile': 499}),
+      ]);
+
+      expect(
+        trends.week?.rise,
+        const ShareMove(candidateId: 'alix', fromTenths: 500, toTenths: 501),
+      );
+      expect(
+        trends.week?.fall,
+        const ShareMove(candidateId: 'basile', fromTenths: 500, toTenths: 499),
+      );
+    });
+
     test('nothing moved, nothing to show', () {
       final trends = trendsOf([
         day('2027-01-05', first: {'alix': 5, 'basile': 5}),

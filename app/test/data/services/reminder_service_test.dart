@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -111,6 +113,25 @@ void main() {
       ).thenAnswer((_) async => true);
 
       expect(await service.requestPermission(), isTrue);
+    });
+
+    test('initializes before asking', () async {
+      onlyIos();
+      final initialized = Completer<bool>();
+      when(
+        () => plugin.initialize(settings: any(named: 'settings')),
+      ).thenAnswer((_) => initialized.future);
+      when(
+        () => ios.requestPermissions(alert: true, sound: true),
+      ).thenAnswer((_) async => true);
+
+      final granted = service.requestPermission();
+      await pumpEventQueue();
+      verifyNever(() => ios.requestPermissions(alert: true, sound: true));
+
+      initialized.complete(true);
+      expect(await granted, isTrue);
+      verify(() => ios.requestPermissions(alert: true, sound: true)).called(1);
     });
 
     test('keeps the refusal of iOS', () async {

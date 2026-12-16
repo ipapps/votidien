@@ -11,5 +11,18 @@
     <!-- site_bloc.dart: without a day read, nobody voted here, so whether a
          renewal was counted changes nothing. -->
     <regex pattern="\(_myDay\?\.renewing \?\? false\)"/>
+    <!-- one_line_name.dart: the same trimmed name, the same first space. -->
+    <regex pattern="space &lt; 0\) return \(trimmed, null\)"/>
+    <!-- ballot_ceremony.dart and pills.dart: the parent method is empty,
+         and the analyzer refuses code that leaves out a call Flutter marks
+         as required. -->
+    <regex pattern="super\.didChangeDependencies\(\);"/>
+    <!-- ballot_ceremony.dart: no frame lands exactly on the stamping moment,
+         so crossing it is the same with or without equality. -->
+    <regex pattern="_last &lt; _stamping"/>
+    <regex pattern="value &gt;= _stamping"/>
+    <!-- candidate_looks.dart: no colour gives white and blue exactly the same
+         contrast, so `>=` equals `>`. -->
+    <regex pattern="_contrast\(baroWhite, ground\) &gt;= _contrast\(baroBlue, ground\)"/>
   </exclude>
 </mutations>

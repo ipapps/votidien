@@ -422,9 +422,12 @@ void main() {
       },
     );
 
+    // The capture runs in real time, and takes longer on a busy machine.
     await tester.runAsync(() async {
       await tester.tap(find.text('Partager'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      for (var waited = 0; text == null && waited < 100; waited++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
     });
 
     expect(image, isNotEmpty);

@@ -24,4 +24,14 @@ void main() {
       expect(kind.title, isNot(contains('sondage')));
     }
   });
+
+  test('the time and the kind each tell two reminders apart', () {
+    Reminder build({int hour = 7, ReminderKind kind = ReminderKind.voteOpens}) {
+      return Reminder(at: DateTime.utc(2027, 1, 13, hour), kind: kind);
+    }
+
+    expect(build(), build());
+    expect(build(hour: 8), isNot(build()));
+    expect(build(kind: ReminderKind.duelOpens), isNot(build()));
+  });
 }

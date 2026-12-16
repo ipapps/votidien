@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -539,6 +540,29 @@ void main() {
     );
 
     expect(client.fetchLive(), throwsA(isA<TimeoutException>()));
+  });
+
+  test('a silent server is given up on after fifteen seconds', () {
+    fakeAsync((time) {
+      final client = PublicFilesClient(
+        baseUrl: Uri.parse('https://cdn.test'),
+        now: () => _deviceNow,
+        httpClient: MockClient((_) => Completer<http.Response>().future),
+      );
+      Object? failure;
+      unawaited(
+        client.fetchLive().then<void>(
+          (_) {},
+          onError: (Object error) => failure = error,
+        ),
+      );
+
+      time.elapse(const Duration(seconds: 14));
+      expect(failure, isNull);
+
+      time.elapse(const Duration(seconds: 1));
+      expect(failure, isA<TimeoutException>());
+    });
   });
 
   test('an error status is an exception', () {

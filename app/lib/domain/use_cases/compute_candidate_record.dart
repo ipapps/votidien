@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:votidien/domain/models/candidate.dart';
 import 'package:votidien/domain/models/candidate_record.dart';
 import 'package:votidien/domain/models/results.dart';
@@ -22,9 +24,7 @@ CandidateRecord computeCandidateRecord(
     for (final day in days)
       if (day.roundNumber(1) case final round?) (day: day.day, round: round),
   ];
-  final recent = firsts.length > _evenings
-      ? firsts.sublist(firsts.length - _evenings)
-      : firsts;
+  final recent = firsts.sublist(max(0, firsts.length - _evenings));
   final duels = [for (final day in days) ?day.roundNumber(2)];
   final flows = [
     for (final flow in shifts.daily)

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:votidien/ui/core/one_line_name.dart';
@@ -88,5 +89,28 @@ void main() {
     final text = tester.getSize(find.text('Alix'));
     expect(tester.getSize(find.byType(OneLineName)).height, text.height);
     expect(tester.getSize(find.byType(FittedBox)), text);
+  });
+
+  testWidgets('leaves no text measure behind', (tester) async {
+    final alive = <Object>{};
+    void track(ObjectEvent event) {
+      if (event.object is! TextPainter) return;
+      switch (event) {
+        case ObjectCreated():
+          alive.add(event.object);
+        case ObjectDisposed():
+          alive.remove(event.object);
+      }
+    }
+
+    FlutterMemoryAllocations.instance.addListener(track);
+    addTearDown(() => FlutterMemoryAllocations.instance.removeListener(track));
+
+    await tester.pumpWidget(
+      boxed(120, const OneLineName('Nicolas Dupont-Aignan', style: style)),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    expect(alive, isEmpty);
   });
 }

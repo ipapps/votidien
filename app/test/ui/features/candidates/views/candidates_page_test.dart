@@ -91,7 +91,13 @@ void main() {
     expect(rows.map((row) => row.candidate), [camille, alix, basile]);
     expect(find.text('Parti alix'), findsOneWidget);
     expect(find.textContaining('%'), findsNothing);
-    expect(find.text('Retour'), findsNothing);
+  });
+
+  testWidgets('a tab of its own has no back button', (tester) async {
+    await pumpView(tester, const CandidatesLoading());
+
+    expect(find.byTooltip('Retour'), findsNothing);
+    expect(find.byIcon(Icons.arrow_back), findsNothing);
   });
 
   testWidgets('a candidate leads to their sheet', (tester) async {
