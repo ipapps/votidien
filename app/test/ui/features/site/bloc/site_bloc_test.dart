@@ -236,6 +236,59 @@ void main() {
 
       expect((bloc.state as SiteLoaded).myDay, voted);
     });
+
+    test('a silent server the next day forgets the day before', () async {
+      when(votes.getMyDay).thenAnswer((_) async => voted);
+      final bloc = await openedToVote();
+      todayIs(today(day: '2027-01-13', open: openRound()));
+      when(votes.getMyDay).thenThrow(const VoteUnavailable());
+
+      await tickAt(now.add(const Duration(seconds: 30)));
+
+      expect((bloc.state as SiteLoaded).myDay, isNull);
+    });
+
+    test('a new day before the opening forgets the day before', () async {
+      when(votes.getMyDay).thenAnswer((_) async => voted);
+      final bloc = await openedToVote();
+      todayIs(today(day: '2027-01-13'));
+
+      await tickAt(now.add(const Duration(seconds: 30)));
+
+      expect((bloc.state as SiteLoaded).myDay, isNull);
+      verify(votes.getMyDay).called(1);
+    });
+
+    test('opening the ballot keeps the rhythm of the page', () async {
+      final bloc = await openedToVote();
+      bloc.add(const SiteBallotOpened());
+      await settle();
+      clearInteractions(todayRepository);
+
+      await tickAt(now.add(const Duration(seconds: 30)));
+
+      verify(todayRepository.getToday).called(1);
+    });
+
+    test('a ballot opened during a read counts the vote', () async {
+      final bloc = await openedToVote();
+      final slow = Completer<Live>();
+      when(todayRepository.getLive).thenAnswer((_) => slow.future);
+      when(votes.getMyDay).thenAnswer((_) async => voted);
+
+      bloc.add(const SiteRefreshed());
+      await settle();
+      bloc.add(const SiteBallotOpened());
+      await settle();
+      slow.complete(live);
+      await settle();
+      await settle();
+
+      expect(
+        (bloc.state as SiteLoaded).live,
+        const Live(round: 1, voters: 13),
+      );
+    });
   });
 
   blocTest<SiteBloc, SiteState>(
@@ -252,6 +305,7 @@ void main() {
         latest: closedDay,
         candidates: candidatesById,
         history: const [closedDay],
+        nextRefresh: serverNow.add(const Duration(seconds: 30)),
       ),
     ],
   );
@@ -284,6 +338,7 @@ void main() {
         latest: null,
         candidates: candidatesById,
         history: const [],
+        nextRefresh: serverNow.add(const Duration(seconds: 30)),
       ),
     ],
     verify: (_) {
@@ -299,7 +354,10 @@ void main() {
     ).thenThrow(const ContentUnavailable()),
     build: build,
     act: (bloc) => bloc.add(const SiteRefreshed()),
-    expect: () => const [SiteLoading(), SiteFailure()],
+    expect: () => [
+      const SiteLoading(),
+      SiteFailure(nextRefresh: serverNow.add(const Duration(seconds: 30))),
+    ],
   );
 
   blocTest<SiteBloc, SiteState>(
@@ -334,7 +392,10 @@ void main() {
     when(todayRepository.getToday).thenThrow(const ContentUnavailable());
     final bloc = build()..add(const SiteRefreshed());
     await settle();
-    expect(bloc.state, const SiteFailure());
+    expect(
+      bloc.state,
+      SiteFailure(nextRefresh: serverNow.add(const Duration(seconds: 30))),
+    );
 
     todayIs(today());
     await tickAt(now.add(const Duration(seconds: 30)));
@@ -532,6 +593,20 @@ void main() {
     ).thenAnswer((_) async => const [closedDay, dayWithFirstRound]);
     await tickAt(now.add(const Duration(seconds: 5)));
     expect((bloc.state as SiteLoaded).latest, dayWithFirstRound);
+    await bloc.close();
+  });
+
+  test('a history without the closure looks again soon', () async {
+    todayIs(today(lastClosure: closure));
+    when(resultsRepository.getHistory).thenAnswer((_) async => const []);
+    final bloc = build()..add(const SiteRefreshed());
+    await settle();
+    await settle();
+    clearInteractions(todayRepository);
+
+    await tickAt(serverNow.add(const Duration(seconds: 5)));
+
+    verify(todayRepository.getToday).called(1);
     await bloc.close();
   });
 

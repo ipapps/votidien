@@ -10,28 +10,23 @@ import 'package:votidien/data/repositories/today_repository.dart';
 import 'package:votidien/data/repositories/vote_repository.dart';
 import 'package:votidien/domain/models/app_failures.dart';
 import 'package:votidien/domain/models/candidate.dart';
+import 'package:votidien/domain/models/own_vote.dart';
 import 'package:votidien/domain/models/results.dart';
 import 'package:votidien/domain/models/today.dart';
-import 'package:votidien/domain/use_cases/count_own_vote.dart';
+import 'package:votidien/domain/use_cases/plan_refresh.dart';
 
 part 'home_event.dart';
 part 'home_state.dart';
 
-/// The rhythm of the participation file, published every 30 seconds.
-const _refreshSeconds = 30;
-
-/// Spreads the phones out, so that they do not all arrive in the same second.
-const _refreshSpread = 10;
-
-/// A closing is visible about 7 seconds later: 2 to publish, 5 of cache. The
-/// evening is a meeting at a set time, so the spread stays short.
-const _closingDelaySeconds = 7;
-const _closingSpread = 4;
-
-/// While a closing is awaited, the phone looks again this often: the screen
-/// says the count is under way, so the wait must stay short.
-const _waitingSeconds = 3;
-const _waitingSpread = 3;
+/// The participation file is published every 30 seconds. A closing is
+/// visible about 7 seconds later: 2 to publish, 5 of cache. The evening is a
+/// meeting at a set time, so its spread stays short. While a closing is
+/// awaited, the phone looks again every few seconds.
+const _rhythm = RefreshRhythm(
+  regular: (seconds: 30, spread: 10),
+  closing: (seconds: 7, spread: 4),
+  waiting: (seconds: 3, spread: 3),
+);
 
 class HomeBloc extends Bloc<HomeEvent, HomeState> {
   HomeBloc({
@@ -46,7 +41,12 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }) : super(const HomeLoading()) {
     on<HomeRefreshed>(_onRefreshed);
     on<HomeBallotOpened>(_onBallotOpened);
-    on<HomeTicked>(_onTicked);
+    // One second at a time: a second that comes during a read waits for it,
+    // and then finds the next read already planned.
+    on<HomeTicked>(
+      _onTicked,
+      transformer: (ticks, handle) => ticks.asyncExpand(handle),
+    );
     _ticks = ticks.listen((_) => add(const HomeTicked()));
   }
 
@@ -59,14 +59,6 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final Random _random;
   late final StreamSubscription<void> _ticks;
 
-  DateTime? _nextRefresh;
-  Closure? _knownClosure;
-  DayResult? _latest;
-  List<DayResult> _history = const [];
-  MyDay? _myDay;
-  String? _myDayRead;
-  final _countOwnVote = CountOwnVote();
-
   @override
   Future<void> close() async {
     await _ticks.cancel();
@@ -78,132 +70,135 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     Emitter<HomeState> emit,
   ) async {
     if (state is! HomeLoaded) emit(const HomeLoading());
-    _myDayRead = null;
-    await _load(emit);
+    await _load(emit, fresh: true);
   }
 
   void _onBallotOpened(HomeBallotOpened event, Emitter<HomeState> emit) {
-    if (state case HomeLoaded(:final today, :final live)) {
-      _countOwnVote.openBallot(today.day, live);
+    if (state case final HomeLoaded shown) {
+      final ownVote = shown.ownVote.openBallot(shown.today.day, shown.live);
+      emit(shown.copyWith(ownVote: ownVote));
     }
   }
 
   Future<void> _onTicked(HomeTicked event, Emitter<HomeState> emit) async {
     // At the second of the closing, the screen changes at once, before the
     // results are even there.
-    final shown = state;
-    if (shown is HomeLoaded &&
-        !shown.closing &&
-        shown.today.openRound != null &&
-        _isPast(shown.deadline)) {
-      emit(shown.closingNow());
+    if (state case final HomeLoaded shown
+        when !shown.closing &&
+            shown.today.openRound != null &&
+            _isPast(shown.deadline)) {
+      emit(shown.copyWith(closing: true));
     }
-    final next = _nextRefresh;
+    final next = switch (state) {
+      HomeLoaded(:final nextRefresh) ||
+      HomeFailure(:final nextRefresh) => nextRefresh,
+      _ => null,
+    };
     if (next == null || _now().isBefore(next)) return;
-    _nextRefresh = null;
-    await _load(emit);
+    await _load(emit, fresh: false);
   }
 
-  Future<void> _load(Emitter<HomeState> emit) async {
+  /// A [fresh] read asks the voting server again, even on the same day.
+  Future<void> _load(Emitter<HomeState> emit, {required bool fresh}) async {
+    final shown = switch (state) {
+      final HomeLoaded loaded => loaded,
+      _ => null,
+    };
     try {
       final today = await _todayRepository.getToday();
       final readAt = _now();
       final candidates = await _candidateRepository.getCandidatesById();
-      final open = today.openRound != null;
-      final latest = await _latestResult(today.lastClosure);
+      final closure = today.lastClosure;
+      final (latest, history) = await _results(closure, shown);
       final round = today.openRound?.round;
-      final countedBefore =
-          round != null && (_myDay?.mayBeCounted(round) ?? false);
-      final fetched = open ? await _todayRepository.getLive() : null;
-      await _readMyDay(today.day);
-      final live = _countOwnVote(
-        fetched,
-        today.day,
-        countedBefore: countedBefore,
-        votedNow: _hasVoted(round),
-      );
+      final live = round == null ? null : await _todayRepository.getLive();
+      final (myDay, myDayRead) = await _readMyDay(today.day, shown, fresh);
       await _reminderRepository.sync(today.reminders);
 
+      // The ballot may have opened during the read: the vote counts from the
+      // state as it is now.
+      final ownVote = switch (state) {
+        HomeLoaded(:final ownVote) => ownVote,
+        _ => const OwnVote(),
+      };
+      final counted = ownVote.take(
+        live,
+        today.day,
+        countedBefore:
+            round != null && (shown?.myDay?.mayBeCounted(round) ?? false),
+        votedNow: round != null && (myDay?.hasVoted(round) ?? false),
+      );
       final deadline = today.deadline(readAt);
       emit(
         HomeLoaded(
           today: today,
           deadline: deadline,
-          live: live,
+          live: counted.onto(live, today.day),
           latest: latest,
           candidates: candidates,
-          myDay: _myDay,
-          history: _history,
-          closing: today.openRound != null && _isPast(deadline),
+          myDay: myDay,
+          history: history,
+          closing: round != null && _isPast(deadline),
+          myDayRead: myDayRead,
+          ownVote: counted,
+          nextRefresh: _rhythm.next(
+            now: _now(),
+            deadline: deadline,
+            resultsDue: closure != null && !(latest?.holds(closure) ?? false),
+            random: _random,
+          ),
         ),
       );
-      _planNextRefresh(today, deadline);
     } on UpdateRequired {
       emit(const HomeUpdateRequired());
     } on ContentUnavailable {
-      if (state is! HomeLoaded) emit(const HomeFailure());
-      _nextRefresh = _inSeconds(_refreshSeconds, _refreshSpread);
+      final retry = _rhythm.retry(_now(), _random);
+      emit(switch (state) {
+        final HomeLoaded loaded => loaded.copyWith(nextRefresh: retry),
+        _ => HomeFailure(nextRefresh: retry),
+      });
     }
   }
 
-  /// Reads the history only when a round has closed. The history can be a few
-  /// seconds older than `today.json`, so a closure only counts as known once
-  /// the file really holds its round.
-  Future<DayResult?> _latestResult(Closure? closure) async {
-    if (closure == null) return null;
-    if (closure == _knownClosure) return _latest;
+  /// Reads the history only while the results of the last closure are not
+  /// shown yet. Until the file holds them, the screen keeps the day it had.
+  Future<(DayResult?, List<DayResult>)> _results(
+    Closure? closure,
+    HomeLoaded? shown,
+  ) async {
+    final latest = shown?.latest;
+    final history = shown?.history ?? const <DayResult>[];
+    if (closure == null) return (null, history);
+    if (latest != null && latest.holds(closure)) return (latest, history);
 
-    final history = await _resultsRepository.getHistory();
-    final latest = history.where((day) => day.day == closure.day).firstOrNull;
-    _latest = latest ?? _latest;
-    _history = history;
-    if (latest?.roundNumber(closure.round) != null) _knownClosure = closure;
-    return _latest;
+    final read = await _resultsRepository.getHistory();
+    final day = read.where((day) => day.day == closure.day).firstOrNull;
+    return (day ?? latest, read);
   }
-
-  bool _hasVoted(int? round) =>
-      round != null && (_myDay?.hasVoted(round) ?? false);
 
   /// This is the only read that reaches the voting server, so it happens once
-  /// per opening and per day, never on each refresh. A failure keeps the last
-  /// known answer: it is only a detail of the screen.
-  Future<void> _readMyDay(String day) async {
-    if (day == _myDayRead) return;
+  /// per opening and per day, never on each refresh. A failure keeps the
+  /// answer of the same day, which is only a detail of the screen. An answer
+  /// of the day before would show a vote that was not made today.
+  Future<(MyDay?, bool)> _readMyDay(
+    String day,
+    HomeLoaded? shown,
+    bool fresh,
+  ) async {
+    final sameDay = shown?.today.day == day;
+    if (sameDay && !fresh && shown?.myDayRead == true) {
+      return (shown?.myDay, true);
+    }
     try {
-      _myDay = await _voteRepository.getMyDay();
-      _myDayRead = day;
-      await _reminderRepository.syncRenewal(_myDay?.renewalEndsAt);
+      final myDay = await _voteRepository.getMyDay();
+      await _reminderRepository.syncRenewal(myDay?.renewalEndsAt);
+      return (myDay, true);
     } on VoteUnavailable {
-      return;
-    }
-  }
-
-  void _planNextRefresh(Today today, DateTime? deadline) {
-    final now = _now();
-    final closure = today.lastClosure;
-    final waiting =
-        (deadline != null && !deadline.isAfter(now)) ||
-        (closure != null && closure != _knownClosure);
-    if (waiting) {
-      _nextRefresh = _inSeconds(_waitingSeconds, _waitingSpread);
-      return;
-    }
-
-    final regular = _inSeconds(_refreshSeconds, _refreshSpread);
-    if (deadline == null || deadline.isAfter(regular)) {
-      _nextRefresh = regular;
-    } else {
-      final delay = _closingDelaySeconds + _random.nextInt(_closingSpread);
-      _nextRefresh = deadline.add(Duration(seconds: delay));
+      return (sameDay ? shown?.myDay : null, false);
     }
   }
 
   bool _isPast(DateTime? deadline) {
     return deadline != null && !deadline.isAfter(_now());
-  }
-
-  DateTime _inSeconds(int seconds, int spread) {
-    final delay = seconds + _random.nextInt(spread);
-    return _now().add(Duration(seconds: delay));
   }
 }

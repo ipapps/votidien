@@ -12,7 +12,13 @@ final class HomeLoading extends HomeState {
 }
 
 final class HomeFailure extends HomeState {
-  const HomeFailure();
+  const HomeFailure({this.nextRefresh});
+
+  /// When the files are read again.
+  final DateTime? nextRefresh;
+
+  @override
+  List<Object?> get props => [nextRefresh];
 }
 
 final class HomeUpdateRequired extends HomeState {
@@ -29,6 +35,9 @@ final class HomeLoaded extends HomeState {
     required this.myDay,
     this.history = const [],
     this.closing = false,
+    this.myDayRead = false,
+    this.ownVote = const OwnVote(),
+    this.nextRefresh,
   });
 
   final Today today;
@@ -51,7 +60,21 @@ final class HomeLoaded extends HomeState {
   /// their way: the screen says the count is under way.
   final bool closing;
 
-  HomeLoaded closingNow() {
+  /// Whether the voting server has answered for [today]. Until it has, it is
+  /// asked again at each read.
+  final bool myDayRead;
+
+  /// The vote just made from here, which the count shows at once.
+  final OwnVote ownVote;
+
+  /// When the files are read again.
+  final DateTime? nextRefresh;
+
+  HomeLoaded copyWith({
+    bool? closing,
+    OwnVote? ownVote,
+    DateTime? nextRefresh,
+  }) {
     return HomeLoaded(
       today: today,
       deadline: deadline,
@@ -60,7 +83,10 @@ final class HomeLoaded extends HomeState {
       candidates: candidates,
       myDay: myDay,
       history: history,
-      closing: true,
+      closing: closing ?? this.closing,
+      myDayRead: myDayRead,
+      ownVote: ownVote ?? this.ownVote,
+      nextRefresh: nextRefresh ?? this.nextRefresh,
     );
   }
 
@@ -74,5 +100,8 @@ final class HomeLoaded extends HomeState {
     myDay,
     history,
     closing,
+    myDayRead,
+    ownVote,
+    nextRefresh,
   ];
 }

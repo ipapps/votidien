@@ -88,6 +88,8 @@ void main() {
         candidates: candidatesById,
         myDay: null,
         history: const [closedDay],
+        myDayRead: true,
+        nextRefresh: serverNow.add(const Duration(seconds: 30)),
       ),
     ],
   );
@@ -162,6 +164,43 @@ void main() {
     await bloc.close();
   });
 
+  test('a failure the next day forgets the vote of the day before', () async {
+    todayIs(today(open: openRound()));
+    when(voteRepository.getMyDay).thenAnswer((_) async => voted);
+    final bloc = build()..add(const HomeRefreshed());
+    await settle();
+    await settle();
+    todayIs(today(day: '2027-01-13', open: openRound()));
+    when(voteRepository.getMyDay).thenThrow(const VoteUnavailable());
+
+    await tickAt(serverNow.add(const Duration(seconds: 30)));
+
+    expect((bloc.state as HomeLoaded).myDay, isNull);
+    await bloc.close();
+  });
+
+  blocTest<HomeBloc, HomeState>(
+    'a silent voting server leaves the day to read again',
+    setUp: () {
+      todayIs(today(open: openRound()));
+      when(voteRepository.getMyDay).thenThrow(const VoteUnavailable());
+    },
+    build: build,
+    act: (bloc) => bloc.add(const HomeRefreshed()),
+    expect: () => [
+      const HomeLoading(),
+      HomeLoaded(
+        today: today(open: openRound()),
+        deadline: DateTime.utc(2027, 1, 12, 17),
+        live: live,
+        latest: null,
+        candidates: candidatesById,
+        myDay: null,
+        nextRefresh: serverNow.add(const Duration(seconds: 30)),
+      ),
+    ],
+  );
+
   blocTest<HomeBloc, HomeState>(
     'says so when today cannot be read',
     setUp: () => when(
@@ -169,7 +208,10 @@ void main() {
     ).thenThrow(const ContentUnavailable()),
     build: build,
     act: (bloc) => bloc.add(const HomeRefreshed()),
-    expect: () => const [HomeLoading(), HomeFailure()],
+    expect: () => [
+      const HomeLoading(),
+      HomeFailure(nextRefresh: serverNow.add(const Duration(seconds: 30))),
+    ],
   );
 
   blocTest<HomeBloc, HomeState>(
@@ -207,7 +249,10 @@ void main() {
     when(todayRepository.getToday).thenThrow(const ContentUnavailable());
     final bloc = build()..add(const HomeRefreshed());
     await settle();
-    expect(bloc.state, const HomeFailure());
+    expect(
+      bloc.state,
+      HomeFailure(nextRefresh: serverNow.add(const Duration(seconds: 30))),
+    );
 
     todayIs(today());
     await tickAt(now.add(const Duration(seconds: 30)));
@@ -422,6 +467,20 @@ void main() {
     await bloc.close();
   });
 
+  test('a history without the closure looks again soon', () async {
+    todayIs(today(lastClosure: closure));
+    when(resultsRepository.getHistory).thenAnswer((_) async => const []);
+    final bloc = build()..add(const HomeRefreshed());
+    await settle();
+    await settle();
+    clearInteractions(todayRepository);
+
+    await tickAt(serverNow.add(const Duration(seconds: 3)));
+
+    verify(todayRepository.getToday).called(1);
+    await bloc.close();
+  });
+
   test('a day that holds the closure without its round waits too', () async {
     const empty = DayResult(day: '2027-01-11', winnerId: null, rounds: []);
     when(resultsRepository.getHistory).thenAnswer((_) async => const [empty]);
@@ -558,6 +617,26 @@ void main() {
       ).thenAnswer((_) async => const Live(round: 1, voters: 20));
       await refresh(bloc);
       expect(votersOf(bloc), 20);
+      await bloc.close();
+    });
+
+    test('a ballot opened during a read counts the vote', () async {
+      when(voteRepository.getMyDay).thenAnswer((_) async => notYet);
+      final bloc = build();
+      await refresh(bloc);
+      final slow = Completer<Live>();
+      when(todayRepository.getLive).thenAnswer((_) => slow.future);
+      when(voteRepository.getMyDay).thenAnswer((_) async => voted);
+
+      bloc.add(const HomeRefreshed());
+      await settle();
+      bloc.add(const HomeBallotOpened());
+      await settle();
+      slow.complete(live);
+      await settle();
+      await settle();
+
+      expect(votersOf(bloc), 13);
       await bloc.close();
     });
 

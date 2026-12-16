@@ -12,7 +12,13 @@ final class SiteLoading extends SiteState {
 }
 
 final class SiteFailure extends SiteState {
-  const SiteFailure();
+  const SiteFailure({this.nextRefresh});
+
+  /// When the files are read again.
+  final DateTime? nextRefresh;
+
+  @override
+  List<Object?> get props => [nextRefresh];
 }
 
 /// The files changed shape: the page has to load the new site.
@@ -40,6 +46,9 @@ final class SiteLoaded extends SiteState {
     required this.history,
     this.voting = SiteVoting.none,
     this.myDay,
+    this.myDayRead = false,
+    this.ownVote = const OwnVote(),
+    this.nextRefresh,
   });
 
   final Today today;
@@ -59,12 +68,38 @@ final class SiteLoaded extends SiteState {
   /// Null when nobody is signed in.
   final MyDay? myDay;
 
+  /// Whether the voting server has answered for [today]. Until it has, it is
+  /// asked again at each read.
+  final bool myDayRead;
+
+  /// The vote just made from here, which the count shows at once.
+  final OwnVote ownVote;
+
+  /// When the files are read again.
+  final DateTime? nextRefresh;
+
   /// Whether the visitor still has a vote to cast here, now.
   bool get awaitsVote {
     final open = today.openRound;
     return open != null &&
         voting == SiteVoting.open &&
         !(myDay?.isDone(open.round) ?? false);
+  }
+
+  SiteLoaded copyWith({OwnVote? ownVote, DateTime? nextRefresh}) {
+    return SiteLoaded(
+      today: today,
+      deadline: deadline,
+      live: live,
+      latest: latest,
+      candidates: candidates,
+      history: history,
+      voting: voting,
+      myDay: myDay,
+      myDayRead: myDayRead,
+      ownVote: ownVote ?? this.ownVote,
+      nextRefresh: nextRefresh ?? this.nextRefresh,
+    );
   }
 
   @override
@@ -77,5 +112,8 @@ final class SiteLoaded extends SiteState {
     history,
     voting,
     myDay,
+    myDayRead,
+    ownVote,
+    nextRefresh,
   ];
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:votidien/domain/models/results.dart';
+import 'package:votidien/domain/models/today.dart';
 
 import '../../helpers/equality.dart';
 
@@ -23,6 +24,14 @@ void main() {
     expect(day.roundNumber(1), same(_first));
     expect(day.roundNumber(2), same(_second));
     expect(day.roundNumber(3), isNull);
+  });
+
+  test('a day holds a closure once the file has its round', () {
+    const day = DayResult(day: '2027-01-11', winnerId: null, rounds: [_first]);
+
+    expect(day.holds(const Closure(day: '2027-01-11', round: 1)), isTrue);
+    expect(day.holds(const Closure(day: '2027-01-11', round: 2)), isFalse);
+    expect(day.holds(const Closure(day: '2027-01-12', round: 1)), isFalse);
   });
 
   group('each field tells two values apart', () {

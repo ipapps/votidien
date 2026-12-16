@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:votidien/domain/models/today.dart';
 
 class Place extends Equatable {
   const Place({
@@ -53,6 +54,12 @@ class DayResult extends Equatable {
 
   RoundResult? roundNumber(int number) {
     return rounds.where((result) => result.round == number).firstOrNull;
+  }
+
+  /// Whether this day already holds the results of [closure]. The history can
+  /// be a few seconds older than the file that announces the closure.
+  bool holds(Closure closure) {
+    return day == closure.day && roundNumber(closure.round) != null;
   }
 
   @override
