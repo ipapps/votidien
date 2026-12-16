@@ -32,6 +32,9 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+# The local packages run their own tests: their builds and locks stay here.
+/packages/*/build/
+/packages/*/pubspec.lock
 
 # Symbolication related
 app.*.symbols
