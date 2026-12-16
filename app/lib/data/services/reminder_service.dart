@@ -6,12 +6,20 @@ const _channelId = 'rappels';
 const _channelName = 'Rappels';
 const _androidIcon = '@drawable/ic_notification';
 
+/// The system refuses a time already gone. Programming a whole list takes a
+/// moment, so a reminder due sooner than this is left out.
+const _leeway = Duration(seconds: 30);
+
 /// The notifications of this phone. They are programmed here and nowhere else:
 /// no token exists, so nothing can be tied to a voter.
 class ReminderService {
-  ReminderService({required this._plugin});
+  ReminderService({
+    required this._plugin,
+    this._now = DateTime.now,
+  });
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final DateTime Function() _now;
 
   /// `initialize` only needs to run once.
   Future<void>? _ready;
@@ -51,7 +59,9 @@ class ReminderService {
   /// need a permission that a daily reminder does not justify.
   Future<void> replaceAll(List<Reminder> reminders) async {
     await cancelAll();
-    for (final (index, reminder) in reminders.indexed) {
+    final earliest = _now().add(_leeway);
+    final coming = reminders.where((reminder) => reminder.at.isAfter(earliest));
+    for (final (index, reminder) in coming.indexed) {
       await _plugin.zonedSchedule(
         id: index,
         title: reminder.kind.title,

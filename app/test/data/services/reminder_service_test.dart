@@ -66,7 +66,10 @@ void main() {
     plugin = MockPlugin();
     ios = MockIos();
     android = MockAndroid();
-    service = ReminderService(plugin: plugin);
+    service = ReminderService(
+      plugin: plugin,
+      now: () => DateTime.utc(2027, 1, 12, 20),
+    );
     when(
       () => plugin.initialize(settings: any(named: 'settings')),
     ).thenAnswer((_) async => true);
@@ -184,5 +187,50 @@ void main() {
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       ),
     ]);
+  });
+
+  test('a reminder due within seconds is left out, not refused', () async {
+    final soon = Reminder(
+      at: DateTime.utc(2027, 1, 12, 20, 0, 30),
+      kind: ReminderKind.dayResults,
+    );
+    final past = Reminder(
+      at: DateTime.utc(2027, 1, 12, 19),
+      kind: ReminderKind.dayResults,
+    );
+
+    await service.replaceAll([soon, past, reminder]);
+
+    final dates = verify(
+      () => plugin.zonedSchedule(
+        id: any(named: 'id'),
+        title: any(named: 'title'),
+        body: any(named: 'body'),
+        scheduledDate: captureAny(named: 'scheduledDate'),
+        notificationDetails: any(named: 'notificationDetails'),
+        androidScheduleMode: any(named: 'androidScheduleMode'),
+      ),
+    ).captured;
+    expect(dates, [TZDateTime.utc(2027, 1, 13, 7)]);
+  });
+
+  test('a reminder 31 seconds away is kept', () async {
+    final soon = Reminder(
+      at: DateTime.utc(2027, 1, 12, 20, 0, 31),
+      kind: ReminderKind.dayResults,
+    );
+
+    await service.replaceAll([soon]);
+
+    verify(
+      () => plugin.zonedSchedule(
+        id: 0,
+        title: any(named: 'title'),
+        body: any(named: 'body'),
+        scheduledDate: TZDateTime.utc(2027, 1, 12, 20, 0, 31),
+        notificationDetails: any(named: 'notificationDetails'),
+        androidScheduleMode: any(named: 'androidScheduleMode'),
+      ),
+    ).called(1);
   });
 }

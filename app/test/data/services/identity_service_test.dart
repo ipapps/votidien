@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mocktail/mocktail.dart';
@@ -107,6 +108,28 @@ void main() {
       initialized.complete();
       expect(await token, 'token');
       verify(google.authenticate).called(1);
+    });
+
+    test('a start that fails is tried again at the next sign-in', () async {
+      var starts = 0;
+      when(
+        () => google.initialize(clientId: 'ios', serverClientId: 'server'),
+      ).thenAnswer((_) async {
+        if (++starts == 1) {
+          throw PlatformException(code: 'network');
+        }
+      });
+      when(google.authenticate).thenAnswer((_) async => account);
+      when(
+        () => account.authentication,
+      ).thenReturn(const GoogleSignInAuthentication(idToken: 'token'));
+
+      await expectLater(
+        service.requestIdToken(),
+        throwsA(isA<SignInFailed>()),
+      );
+      expect(await service.requestIdToken(), 'token');
+      expect(starts, 2);
     });
 
     test('a closed window is a cancellation', () {

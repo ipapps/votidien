@@ -23,7 +23,7 @@ class GoogleIdentityService implements IdentityService {
   final String? _iosClientId;
   final String _serverClientId;
 
-  /// `initialize` may only be called once.
+  /// `initialize` may only be called once, unless it failed.
   Future<void>? _initialized;
 
   @override
@@ -31,11 +31,17 @@ class GoogleIdentityService implements IdentityService {
 
   @override
   Future<String> requestIdToken() async {
-    _initialized ??= _googleSignIn.initialize(
+    final initialized = _initialized ??= _googleSignIn.initialize(
       clientId: _iosClientId,
       serverClientId: _serverClientId,
     );
-    await _initialized;
+    try {
+      await initialized;
+    } on Exception {
+      // A start that failed, offline for instance, is tried at the next one.
+      _initialized = null;
+      throw const SignInFailed();
+    }
 
     final GoogleSignInAccount account;
     try {

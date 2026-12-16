@@ -119,17 +119,27 @@ class VoteRepository implements BallotRepository {
     } on Exception {
       throw const VoteUnavailable();
     }
-    await _store.write(
-      _choiceKey(round),
-      jsonEncode(switch (choice) {
-        CandidateChoice(:final candidateId) => {
-          'day': day,
-          'candidate': candidateId,
-        },
-        BlankChoice() => {'day': day, 'blank': true},
-      }),
-    );
+    await _keepChoice(day, round, choice);
     if (renew) await _keepRefusal(refused: false);
+  }
+
+  /// The vote is in: a phone that cannot keep the choice only loses it at the
+  /// top of the next ballot.
+  Future<void> _keepChoice(String day, int round, BallotChoice choice) async {
+    try {
+      await _store.write(
+        _choiceKey(round),
+        jsonEncode(switch (choice) {
+          CandidateChoice(:final candidateId) => {
+            'day': day,
+            'candidate': candidateId,
+          },
+          BlankChoice() => {'day': day, 'blank': true},
+        }),
+      );
+    } on Exception {
+      return;
+    }
   }
 
   /// It only sets how the switch starts: no failure here may stop a vote.
@@ -203,20 +213,21 @@ class VoteRepository implements BallotRepository {
     await _keepRefusal(refused: true);
   }
 
-  /// Erases the votes on the server, then everything on this phone.
+  /// Erases the votes on the server, then everything on this phone, the
+  /// session last: if the phone fails, the session lets the person try again.
   ///
   /// Throws [SessionRequired] or [VoteUnavailable].
   Future<void> forgetMe() async {
     try {
       await _withSession(_apiClient.forgetMe);
+      await _store.delete(_choiceKey(1));
+      await _store.delete(_choiceKey(2));
+      await _store.delete(_refusalKey);
+      await _session.clearSession();
     } on SessionRequired {
       rethrow;
     } on Exception {
       throw const VoteUnavailable();
     }
-    await _session.clearSession();
-    await _store.delete(_choiceKey(1));
-    await _store.delete(_choiceKey(2));
-    await _store.delete(_refusalKey);
   }
 }

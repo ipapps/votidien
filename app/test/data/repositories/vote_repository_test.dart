@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:votidien/data/models/today_api_model.dart';
@@ -129,6 +130,23 @@ void main() {
         'day': '2027-01-12',
         'candidate': 'alix',
       });
+    });
+
+    test('a phone that cannot keep the choice still counts the vote', () async {
+      when(
+        () => client.vote(
+          token: 'session',
+          round: 1,
+          candidateId: 'alix',
+          renew: true,
+        ),
+      ).thenAnswer((_) async {});
+      when(
+        () => store.write('choice_round_1', any()),
+      ).thenThrow(PlatformException(code: 'keychain'));
+
+      await expectLater(sendVote(), completes);
+      verify(() => store.delete('renewal_refused')).called(1);
     });
 
     test('needs a session', () {
@@ -389,11 +407,21 @@ void main() {
 
       verifyInOrder([
         () => client.forgetMe('session'),
-        session.clearSession,
         () => store.delete('choice_round_1'),
         () => store.delete('choice_round_2'),
         () => store.delete('renewal_refused'),
+        session.clearSession,
       ]);
+    });
+
+    test('a phone that cannot erase keeps the session to try again', () async {
+      when(() => client.forgetMe('session')).thenAnswer((_) async {});
+      when(
+        () => store.delete('choice_round_2'),
+      ).thenThrow(PlatformException(code: 'keychain'));
+
+      await expectLater(repository.forgetMe(), throwsA(isA<VoteUnavailable>()));
+      verifyNever(session.clearSession);
     });
 
     test('needs a session', () {
