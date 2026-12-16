@@ -10,8 +10,15 @@ import 'dart:io';
 /// Only wires the real services and calls `runApp`: nothing to assert on.
 const _excluded = {'lib/main.dart'};
 
-/// Returns one message per uncovered line or unreached file of [libFiles].
-List<String> checkCoverage(String lcov, Iterable<String> libFiles) {
+/// A const constructor has no body. A test builds it as a constant, when the
+/// test is compiled, and the report counts its line only in the compile that
+/// first met that constant: whether it shows as run depends on the order of
+/// the test files. Its line is not judged.
+final _constConstructor = RegExp(r'^\s*const [A-Z]\w*(\.\w+)?\(');
+
+/// Returns one message per uncovered line or unreached file of [sources],
+/// which maps each file of `lib/` to its text.
+List<String> checkCoverage(String lcov, Map<String, String> sources) {
   final uncoveredLines = <String, List<int>>{};
   String? file;
   for (final line in lcov.split('\n')) {
@@ -25,13 +32,22 @@ List<String> checkCoverage(String lcov, Iterable<String> libFiles) {
   }
 
   return [
-    for (final path in libFiles)
+    for (final MapEntry(key: path, value: source) in sources.entries)
       if (!_excluded.contains(path))
-        if (uncoveredLines[path] case final lines?)
-          for (final number in lines) '$path:$number: no test runs this line'
-        else
-          '$path: no test imports this file',
+        ...switch (uncoveredLines[path]) {
+          null => ['$path: no test imports this file'],
+          final lines => [
+            for (final number in lines)
+              if (!_isConstConstructor(source, number))
+                '$path:$number: no test runs this line',
+          ],
+        },
   ];
+}
+
+bool _isConstConstructor(String source, int number) {
+  final line = source.split('\n').elementAtOrNull(number - 1);
+  return line != null && _constConstructor.hasMatch(line);
 }
 
 void main() {
@@ -42,14 +58,15 @@ void main() {
     return;
   }
 
-  final libFiles = Directory('lib')
-      .listSync(recursive: true)
-      .whereType<File>()
-      .map((file) => file.path)
-      .where((path) => path.endsWith('.dart'))
-      .where((path) => !path.startsWith('lib/l10n/'));
+  final sources = {
+    for (final file in Directory('lib').listSync(recursive: true))
+      if (file is File &&
+          file.path.endsWith('.dart') &&
+          !file.path.startsWith('lib/l10n/'))
+        file.path: file.readAsStringSync(),
+  };
 
-  final problems = checkCoverage(report.readAsStringSync(), libFiles);
+  final problems = checkCoverage(report.readAsStringSync(), sources);
   if (problems.isEmpty) return;
 
   stderr.writeln(problems.join('\n'));
