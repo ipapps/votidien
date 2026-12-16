@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mutations of Dart code, as `dart format` writes it: a binary operator
+     always stands between two spaces, so a generic type or a negative
+     number is never mistaken for one. -->
+<mutations version="1.2">
+  <rules>
+    <!-- Logic -->
+    <literal text=" &amp;&amp; " id="and"><mutation text=" || "/></literal>
+    <literal text=" || " id="or"><mutation text=" &amp;&amp; "/></literal>
+    <regex pattern="\btrue\b" id="true"><mutation text="false"/></regex>
+    <regex pattern="\bfalse\b" id="false"><mutation text="true"/></regex>
+    <regex pattern="([\s(\[,])!([\w(])" id="not.remove"><mutation text="$1$2"/></regex>
+    <regex pattern="([\s(])if \((.*?)\) \{" dotAll="true" id="if.negate">
+      <mutation text="$1if (!($2)) {"/>
+    </regex>
+    <!-- An if on one line, without braces. -->
+    <regex pattern="(\s)if \(((?:[^()\n]|\([^()\n]*\))*)\) (?!\{)" id="if.negate.line">
+      <mutation text="$1if (!($2)) "/>
+    </regex>
+    <!-- Comparisons -->
+    <literal text=" == " id="eq"><mutation text=" != "/></literal>
+    <literal text=" != " id="neq"><mutation text=" == "/></literal>
+    <literal text=" &lt; " id="lt"><mutation text=" &lt;= "/></literal>
+    <literal text=" &lt;= " id="le"><mutation text=" &lt; "/></literal>
+    <literal text=" &gt; " id="gt"><mutation text=" &gt;= "/></literal>
+    <literal text=" &gt;= " id="ge"><mutation text=" &gt; "/></literal>
+    <!-- Arithmetic -->
+    <literal text=" + " id="add"><mutation text=" - "/></literal>
+    <literal text=" - " id="sub"><mutation text=" + "/></literal>
+    <literal text=" * " id="mul"><mutation text=" + "/></literal>
+    <literal text=" / " id="div"><mutation text=" * "/></literal>
+    <literal text=" ~/ " id="intdiv"><mutation text=" * "/></literal>
+    <literal text=" % " id="mod"><mutation text=" ~/ "/></literal>
+    <literal text=" += " id="add.assign"><mutation text=" = "/></literal>
+    <literal text=" -= " id="sub.assign"><mutation text=" = "/></literal>
+    <regex pattern="([\s(\[,:=])(\d+)([\s)\],;])" id="number"><mutation text="$1($2 + 1)$3"/></regex>
+    <!-- Values that fall back -->
+    <regex pattern=" \?\? ([^;,)\]]+)" id="ifnull.remove"><mutation text=""/></regex>
+    <literal text=" ??= " id="ifnull.assign"><mutation text=" = "/></literal>
+    <!-- Statements that do something and return nothing -->
+    <regex pattern="([{;}]\s*)(await [^;]+;)" dotAll="true" id="await.remove"><mutation text="$1"/></regex>
+    <regex pattern="([{;}]\s*)([\w.]+\([^;]*\);)" dotAll="true" id="call.remove"><mutation text="$1"/></regex>
+    <regex pattern="([{;}]\s*)(_?\w+ = [^;=]+;)" dotAll="true" id="assign.remove"><mutation text="$1"/></regex>
+    <!-- A return that ends its function changes nothing: it stays. -->
+    <regex pattern="([{;}]\s*)(return;)(?!\s*\}\s*\})" id="return.remove"><mutation text="$1"/></regex>
+    <!-- Collections -->
+    <regex pattern="([=:>(]\s*)\[([^\],]+),([^\]]+)\]" id="list.clear"><mutation text="$1[]"/></regex>
+  </rules>
+  <exclude>
+    <token begin="//" end="\n"/>
+    <regex pattern="/[*].*?[*]/" dotAll="true"/>
+    <token begin="import &apos;" end="&apos;;"/>
+    <token begin="export &apos;" end="&apos;;"/>
+    <token begin="part &apos;" end="&apos;;"/>
+    <token begin="part of &apos;" end="&apos;;"/>
+    <!-- A loop changed into an endless one would only wait for the timeout. -->
+    <regex pattern="[\s]for[\s]*\(.*?\)[\s]*\{" dotAll="true"/>
+    <regex pattern="[\s]while[\s]*\(.*?\)[\s]*\{" dotAll="true"/>
+  </exclude>
+  <threshold failure="100">
+    <rating over="99.99" name="A"/>
+    <rating over="0" name="F"/>
+  </threshold>
+</mutations>
