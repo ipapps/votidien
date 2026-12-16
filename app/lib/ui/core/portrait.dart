@@ -69,8 +69,11 @@ class _Initials extends StatelessWidget {
       color: baroOff,
       child: Center(
         child: ExcludeSemantics(
+          // Drawn like the photo they stand for: the text size of the phone
+          // leaves them as they are.
           child: Text(
             _letters,
+            textScaler: TextScaler.noScaling,
             style: bodyStyle(
               size * 0.34,
               weight: FontWeight.w700,

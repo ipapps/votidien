@@ -165,4 +165,54 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Go')).dx),
     );
   });
+
+  group('with large text', () {
+    const long = 'Me prévenir à chaque rendez-vous';
+
+    void largeText(WidgetTester tester) {
+      tester.view
+        ..physicalSize = const Size(320, 568)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
+
+    testWidgets('it is 56 high when its label fits', (tester) async {
+      await tester.pumpWidget(
+        screen(BaroButton(label: 'Go', onPressed: () {})),
+      );
+
+      expect(tester.getSize(find.byType(BaroButton)).height, 56);
+    });
+
+    testWidgets('it grows when its label takes two lines', (tester) async {
+      largeText(tester);
+      await tester.pumpWidget(
+        screen(BaroButton(label: long, onPressed: () {})),
+      );
+
+      final button = tester.getSize(find.byType(BaroButton)).height;
+      final label = tester.getSize(find.text(long)).height;
+      expect(label, greaterThan(56));
+      expect(button, greaterThanOrEqualTo(label));
+    });
+
+    testWidgets('its label and caption keep their size', (tester) async {
+      largeText(tester);
+      await tester.pumpWidget(
+        screen(BaroButton(label: long, caption: 'Sous', onPressed: () {})),
+      );
+
+      // Measured on the screen, after any shrinking: 13 points, twice.
+      expect(tester.getRect(find.text('Sous')).height, closeTo(26, 0.01));
+      expect(
+        tester.getSize(find.byType(BaroButton)).height,
+        greaterThanOrEqualTo(
+          tester.getRect(find.text(long)).height +
+              tester.getRect(find.text('Sous')).height,
+        ),
+      );
+    });
+  });
 }

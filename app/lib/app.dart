@@ -23,6 +23,7 @@ import 'package:votidien/data/services/secure_store.dart';
 import 'package:votidien/data/services/vote_api_client.dart';
 import 'package:votidien/data/services/web_sign_in_service.dart';
 import 'package:votidien/ui/core/app_router.dart';
+import 'package:votidien/ui/core/text_scaling.dart';
 import 'package:votidien/ui/core/theme.dart';
 import 'package:votidien/ui/core/web_router.dart';
 import 'package:votidien/ui/features/site/views/site_page.dart';
@@ -152,7 +153,7 @@ class _ScreensState extends State<_Screens> {
       // under it: everywhere else it stays dark on the white pages.
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark,
-        child: child!,
+        child: LimitedTextScaling(child: child!),
       ),
     );
   }
@@ -206,6 +207,7 @@ class Site extends StatelessWidget {
         locale: const Locale('fr'),
         supportedLocales: const [Locale('fr')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => LimitedTextScaling(child: child!),
         home: const SitePage(),
       ),
     );

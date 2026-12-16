@@ -53,12 +53,20 @@ List<ChartLine> chartLinesOf(
 
 /// Shares over time, on one axis in percent.
 class ShareChart extends StatelessWidget {
-  const ShareChart({required this.lines, required this.labels, super.key});
+  const ShareChart({
+    required this.lines,
+    required this.labels,
+    required this.description,
+    super.key,
+  });
 
   final List<ChartLine> lines;
 
   /// One label per point of the X axis.
   final List<String> labels;
+
+  /// What the chart shows, said to a screen reader in place of the drawing.
+  final String description;
 
   double get _top {
     final highest = lines.expand((line) => line.shares).nonNulls.fold(0, max);
@@ -68,76 +76,85 @@ class ShareChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final step = max(1, (labels.length / _bottomLabels).ceil());
-    return SizedBox(
-      height: 220,
-      child: LineChart(
-        LineChartData(
-          minY: 0,
-          maxY: _top,
-          borderData: FlBorderData(show: false),
-          gridData: FlGridData(
-            drawVerticalLine: false,
-            horizontalInterval: _gridStepTenths.toDouble(),
-            getDrawingHorizontalLine: (value) =>
-                const FlLine(color: baroLine, strokeWidth: 1),
-          ),
-          titlesData: FlTitlesData(
-            topTitles: const AxisTitles(),
-            rightTitles: const AxisTitles(),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 44,
-                interval: _gridStepTenths.toDouble(),
-                maxIncluded: false,
-                getTitlesWidget: (value, meta) =>
-                    _AxisLabel('${value ~/ 10}\u00A0%'),
+    return Semantics(
+      label: description,
+      child: ExcludeSemantics(
+        child: SizedBox(
+          height: 220,
+          child: LineChart(
+            LineChartData(
+              minY: 0,
+              maxY: _top,
+              borderData: FlBorderData(show: false),
+              gridData: FlGridData(
+                drawVerticalLine: false,
+                horizontalInterval: _gridStepTenths.toDouble(),
+                getDrawingHorizontalLine: (value) =>
+                    const FlLine(color: baroLine, strokeWidth: 1),
               ),
-            ),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 26,
-                interval: step.toDouble(),
-                maxIncluded: false,
-                getTitlesWidget: (value, meta) =>
-                    _AxisLabel(labels[value.toInt()]),
+              titlesData: FlTitlesData(
+                topTitles: const AxisTitles(),
+                rightTitles: const AxisTitles(),
+                leftTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: 44,
+                    interval: _gridStepTenths.toDouble(),
+                    maxIncluded: false,
+                    getTitlesWidget: (value, meta) =>
+                        _AxisLabel('${value ~/ 10}\u00A0%'),
+                  ),
+                ),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: 26,
+                    interval: step.toDouble(),
+                    maxIncluded: false,
+                    getTitlesWidget: (value, meta) =>
+                        _AxisLabel(labels[value.toInt()]),
+                  ),
+                ),
               ),
-            ),
-          ),
-          lineTouchData: LineTouchData(
-            touchTooltipData: LineTouchTooltipData(
-              getTooltipColor: (spot) => baroBlue,
-              fitInsideHorizontally: true,
-              fitInsideVertically: true,
-              getTooltipItems: (spots) => [
-                for (final spot in spots)
-                  LineTooltipItem(
-                    '${lines[spot.barIndex].label} '
-                    '${percentText(spot.y.toInt())}',
-                    bodyStyle(13, weight: FontWeight.w600, color: baroWhite),
+              lineTouchData: LineTouchData(
+                touchTooltipData: LineTouchTooltipData(
+                  getTooltipColor: (spot) => baroBlue,
+                  fitInsideHorizontally: true,
+                  fitInsideVertically: true,
+                  getTooltipItems: (spots) => [
+                    for (final spot in spots)
+                      LineTooltipItem(
+                        '${lines[spot.barIndex].label} '
+                        '${percentText(spot.y.toInt())}',
+                        bodyStyle(
+                          13,
+                          weight: FontWeight.w600,
+                          color: baroWhite,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              lineBarsData: [
+                for (final line in lines)
+                  LineChartBarData(
+                    color: line.color,
+                    isStrokeCapRound: true,
+                    isStrokeJoinRound: true,
+                    dashArray: line.dash,
+                    // A single point has no line to draw.
+                    dotData: FlDotData(show: labels.length == 1),
+                    spots: [
+                      for (final (index, share) in line.shares.indexed)
+                        if (share == null)
+                          FlSpot.nullSpot
+                        else
+                          FlSpot(index.toDouble(), share.toDouble()),
+                    ],
                   ),
               ],
             ),
           ),
-          lineBarsData: [
-            for (final line in lines)
-              LineChartBarData(
-                color: line.color,
-                isStrokeCapRound: true,
-                isStrokeJoinRound: true,
-                dashArray: line.dash,
-                // A single point has no line to draw.
-                dotData: FlDotData(show: labels.length == 1),
-                spots: [
-                  for (final (index, share) in line.shares.indexed)
-                    if (share == null)
-                      FlSpot.nullSpot
-                    else
-                      FlSpot(index.toDouble(), share.toDouble()),
-                ],
-              ),
-          ],
         ),
       ),
     );

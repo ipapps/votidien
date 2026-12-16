@@ -77,7 +77,11 @@ void main() {
       await tester.pumpWidget(
         themed(
           Scaffold(
-            body: ShareChart(lines: lines, labels: labels),
+            body: ShareChart(
+              lines: lines,
+              labels: labels,
+              description: 'Une courbe',
+            ),
           ),
         ),
       );
@@ -93,6 +97,27 @@ void main() {
         shares: shares,
       );
     }
+
+    testWidgets('a screen reader hears its description, not its drawing', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pump(
+        tester,
+        [
+          chartLine(shares: const [100, 200]),
+        ],
+        ['a', 'b'],
+      );
+
+      expect(find.bySemanticsLabel('Une courbe'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byType(ShareChart)),
+        isSemantics(label: 'Une courbe'),
+      );
+      expect(find.bySemanticsLabel('a'), findsNothing);
+      semantics.dispose();
+    });
 
     testWidgets('stops above the highest share', (tester) async {
       final data = await pump(

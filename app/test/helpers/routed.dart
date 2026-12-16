@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:votidien/ui/core/text_scaling.dart';
 import 'package:votidien/ui/core/theme.dart';
 
 import 'still_animations.dart';
@@ -24,7 +25,9 @@ Widget routed(Widget child, {Object? popResult, Widget? extra}) {
 
   return MaterialApp.router(
     theme: buildTheme(),
-    builder: stillAnimations,
+    // As in the app: the text grows no more than the screens allow.
+    builder: (context, child) =>
+        stillAnimations(context, LimitedTextScaling(child: child!)),
     routerConfig: GoRouter(
       routes: [
         GoRoute(path: '/', builder: (context, state) => child),

@@ -17,6 +17,21 @@ void main() {
       expect(tester.getSize(find.byType(Portrait)), const Size.square(60));
     });
 
+    testWidgets('the initials keep their size with large text', (
+      tester,
+    ) async {
+      await tester.pumpWidget(screen(Portrait(candidate: alix, size: 60)));
+      await tester.pumpAndSettle();
+      final normal = tester.getSize(find.text('AM'));
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(screen(Portrait(candidate: alix, size: 60)));
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.text('AM')), normal);
+    });
+
     testWidgets('the initials take two words, in capitals', (tester) async {
       final person = candidate('zoe', name: 'zoé  de la tour');
 

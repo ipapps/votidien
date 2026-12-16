@@ -12,6 +12,7 @@ import 'package:votidien/data/services/device_proof_service.dart';
 import 'package:votidien/data/services/web_sign_in_service.dart';
 import 'package:votidien/domain/models/app_failures.dart';
 import 'package:votidien/domain/models/ballot_choice.dart';
+import 'package:votidien/ui/core/text_scaling.dart';
 import 'package:votidien/ui/features/home/views/home_page.dart';
 import 'package:votidien/ui/features/site/views/site_page.dart';
 import 'package:votidien/ui/features/site/views/voting_site_page.dart';
@@ -48,6 +49,7 @@ void main() {
     expect(find.byType(HomePage), findsOneWidget);
     final context = tester.element(find.byType(HomePage));
     expect(Localizations.localeOf(context), const Locale('fr'));
+    expect(MediaQuery.textScalerOf(context), isA<LimitedTextScaler>());
   });
 
   testWidgets('keeps a dark status bar on the white pages', (tester) async {
@@ -157,6 +159,7 @@ void main() {
     expect(find.byType(SitePage), findsOneWidget);
     final context = tester.element(find.byType(SitePage));
     expect(Localizations.localeOf(context), const Locale('fr'));
+    expect(MediaQuery.textScalerOf(context), isA<LimitedTextScaler>());
     expect(find.text('Vote fermé'), findsOneWidget);
     expect(find.byType(CheckedModeBanner), findsNothing);
   });
@@ -188,6 +191,7 @@ void main() {
     expect(find.byType(VotingSitePage), findsOneWidget);
     final context = tester.element(find.byType(VotingSitePage));
     expect(Localizations.localeOf(context), const Locale('fr'));
+    expect(MediaQuery.textScalerOf(context), isA<LimitedTextScaler>());
   });
 
   group('a build without its addresses stops at once', () {

@@ -18,6 +18,7 @@ import 'package:votidien/domain/models/reminder.dart';
 import 'package:votidien/domain/models/results.dart';
 import 'package:votidien/domain/models/shifts.dart';
 import 'package:votidien/domain/models/today.dart';
+import 'package:votidien/ui/core/text_scaling.dart';
 import 'package:votidien/ui/core/theme.dart';
 
 import 'still_animations.dart';
@@ -196,7 +197,9 @@ const shiftsOfDay = Shifts(
 Widget themed(Widget child) {
   return MaterialApp(
     theme: buildTheme(),
-    builder: stillAnimations,
+    // As in the app: the text grows no more than the screens allow.
+    builder: (context, child) =>
+        stillAnimations(context, LimitedTextScaling(child: child!)),
     home: child,
   );
 }

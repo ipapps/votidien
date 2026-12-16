@@ -131,6 +131,42 @@ void main() {
     expect(chart.lines.single.label, 'Alix Moreau');
     expect(chart.lines.single.shares, [180, 215]);
     expect(chart.labels, ['10/01', '11/01']);
+    expect(
+      chart.description,
+      'De 18,0\u00A0% le dimanche 10 janvier à 21,5\u00A0% le lundi '
+      '11 janvier, au plus haut 21,5\u00A0%, au plus bas 18,0\u00A0%.',
+    );
+  });
+
+  group('the curve in words', () {
+    test('one evening is said alone', () {
+      expect(
+        curveText(['2027-01-11'], [215]),
+        '21,5\u00A0% le lundi 11 janvier.',
+      );
+    });
+
+    test('several evenings give the ends, the highest and the lowest', () {
+      expect(
+        curveText(
+          ['2027-01-10', '2027-01-11', '2027-01-12', '2027-01-13'],
+          [200, 250, 120, 150],
+        ),
+        'De 20,0\u00A0% le dimanche 10 janvier à 15,0\u00A0% le mercredi '
+        '13 janvier, au plus haut 25,0\u00A0%, au plus bas 12,0\u00A0%.',
+      );
+    });
+
+    test('a share with no evening is left out', () {
+      expect(
+        curveText(['2027-01-11'], [215, 300]),
+        '21,5\u00A0% le lundi 11 janvier.',
+      );
+    });
+
+    test('no evening, no words', () {
+      expect(curveText([], []), '');
+    });
   });
 
   testWidgets('a man is qualified, and a président', (tester) async {

@@ -31,6 +31,7 @@ class BaroButton extends StatelessWidget {
     super.key,
   });
 
+  /// The least height: with large text, the button grows with its label.
   static const height = 56.0;
 
   final String label;
@@ -48,18 +49,14 @@ class BaroButton extends StatelessWidget {
 
   Widget get _content {
     final text = switch (caption) {
-      // The button keeps its height: large letters shrink to fit.
-      final caption? => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label),
-            Text(caption, style: bodyStyle(13)),
-          ],
-        ),
+      final caption? => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, textAlign: TextAlign.center),
+          Text(caption, style: bodyStyle(13), textAlign: TextAlign.center),
+        ],
       ),
-      null => Text(label),
+      null => Text(label, textAlign: TextAlign.center),
     };
     return switch (logo) {
       final logo? => Row(
@@ -78,15 +75,18 @@ class BaroButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = inverted ? baroWhite : baroBlue;
     final textStyle = bodyStyle(17, weight: FontWeight.w700);
+    const minimumSize = Size(64, height);
+    const padding = EdgeInsets.symmetric(horizontal: 24, vertical: 10);
     return SizedBox(
       width: double.infinity,
-      height: height,
       child: secondary
           ? OutlinedButton(
               style: OutlinedButton.styleFrom(
                 foregroundColor: ink,
                 side: BorderSide(color: ink, width: 1.5),
                 textStyle: textStyle,
+                minimumSize: minimumSize,
+                padding: padding,
                 shape: const StadiumBorder(),
               ),
               onPressed: onPressed,
@@ -104,6 +104,8 @@ class BaroButton extends StatelessWidget {
                 disabledBackgroundColor: baroOff,
                 disabledForegroundColor: baroMuted,
                 textStyle: textStyle,
+                minimumSize: minimumSize,
+                padding: padding,
                 shape: const StadiumBorder(),
               ),
               onPressed: onPressed,
