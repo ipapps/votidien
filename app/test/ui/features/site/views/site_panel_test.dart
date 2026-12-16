@@ -84,7 +84,7 @@ void main() {
 
       expect(pill(tester).label, 'Vote fermé');
       expect(pill(tester).live, isFalse);
-      expect(find.text('Ouverture à 08:00.'), findsOneWidget);
+      expect(find.text('Ouverture à 8h.'), findsOneWidget);
       expect(find.byType(VoteAction), findsNothing);
     });
 
@@ -95,7 +95,7 @@ void main() {
       await pumpPanel(tester, loaded(day));
 
       expect(pill(tester).label, 'Vote fermé');
-      expect(find.text('Prochain vote demain à 08:00.'), findsOneWidget);
+      expect(find.text('Prochain vote demain à 8h.'), findsOneWidget);
     });
 
     testWidgets('after the first round only, it opens again today', (
@@ -106,7 +106,7 @@ void main() {
       );
       await pumpPanel(tester, loaded(day));
 
-      expect(find.text('Ouverture à 08:00.'), findsOneWidget);
+      expect(find.text('Ouverture à 8h.'), findsOneWidget);
     });
 
     testWidgets("after yesterday's evening, it opens today", (tester) async {
@@ -115,7 +115,7 @@ void main() {
       );
       await pumpPanel(tester, loaded(day));
 
-      expect(find.text('Ouverture à 08:00.'), findsOneWidget);
+      expect(find.text('Ouverture à 8h.'), findsOneWidget);
     });
 
     testWidgets('says when the vote is paused', (tester) async {

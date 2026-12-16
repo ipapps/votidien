@@ -6,6 +6,7 @@ import 'package:votidien/domain/use_cases/rank_day.dart';
 import 'package:votidien/ui/core/bar_race.dart';
 import 'package:votidien/ui/core/french_format.dart';
 import 'package:votidien/ui/core/share_capture.dart';
+import 'package:votidien/ui/core/share_icon.dart';
 import 'package:votidien/ui/core/share_result.dart';
 import 'package:votidien/ui/core/theme.dart';
 
@@ -145,11 +146,9 @@ class FirstRoundShareButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return ShareIcon(
       tooltip: 'Partager le 1er tour',
-      color: baroBlue,
-      onPressed: () => _share(context),
-      icon: Icon(Icons.adaptive.share),
+      onShare: () => _share(context),
     );
   }
 }

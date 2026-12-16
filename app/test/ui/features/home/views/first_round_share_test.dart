@@ -1,6 +1,7 @@
-import 'dart:typed_data';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:votidien/ui/core/bar_race.dart';
 import 'package:votidien/ui/core/french_format.dart';
@@ -127,6 +128,89 @@ void main() {
     await tester.pump();
 
     expect(sent, isFalse);
+  });
+
+  group('while the picture is made', () {
+    late Completer<Uint8List?> picture;
+    late int captures;
+    late int sent;
+
+    Future<void> pumpButton(
+      WidgetTester tester, {
+      Future<void> Function()? onSend,
+    }) {
+      // Made inside the test, so that its answer runs in the time of the test.
+      picture = Completer();
+      return tester.pumpWidget(
+        themed(
+          Scaffold(
+            body: FirstRoundShareButton(
+              frame: frame,
+              candidates: candidatesById,
+              capture:
+                  (
+                    context, {
+                    required card,
+                    required width,
+                    images = const [],
+                  }) {
+                    captures++;
+                    return picture.future;
+                  },
+              send: (image, text) async {
+                sent++;
+                await onSend?.call();
+              },
+            ),
+          ),
+        ),
+      );
+    }
+
+    setUp(() {
+      captures = 0;
+      sent = 0;
+    });
+
+    testWidgets('a wheel turns, and more taps start nothing', (tester) async {
+      await pumpButton(tester);
+
+      await tester.tap(find.byTooltip('Partager le 1er tour'));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.tap(find.byTooltip('Partager le 1er tour'));
+      await tester.pump();
+      expect(captures, 1);
+
+      picture.complete(Uint8List.fromList([1]));
+      await tester.pump();
+      expect(sent, 1);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.tap(find.byTooltip('Partager le 1er tour'));
+      await tester.pump();
+      expect(captures, 2);
+    });
+
+    testWidgets('a sheet that cannot open leaves the icon ready', (
+      tester,
+    ) async {
+      await pumpButton(
+        tester,
+        onSend: () async => throw PlatformException(code: 'busy'),
+      );
+
+      await tester.tap(find.byTooltip('Partager le 1er tour'));
+      picture.complete(Uint8List.fromList([1]));
+      await tester.pump();
+      await tester.pump();
+
+      expect(sent, 1);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(
+        tester.widget<IconButton>(find.byType(IconButton)).onPressed,
+        isNotNull,
+      );
+    });
   });
 
   testWidgets('the card holds the race of the evening and the link', (

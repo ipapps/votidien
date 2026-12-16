@@ -177,6 +177,18 @@ void main() {
       expect(find.text('Pas encore de duel.'), findsNothing);
     });
 
+    testWidgets('a first evening is said in the singular', (tester) async {
+      await pumpRecord(
+        tester,
+        trendsWith(
+          evenings: 1,
+          duels: const [Tally(candidateId: 'alix', count: 1)],
+        ),
+      );
+
+      expect(find.text('duel disputé sur 1 soirée'), findsOneWidget);
+    });
+
     testWidgets('a running series and an older record are both said', (
       tester,
     ) async {

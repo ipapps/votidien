@@ -313,11 +313,17 @@ void main() {
     });
   });
 
-  testWidgets('the silence says that history stays open', (tester) async {
+  testWidgets('the silence says which tabs stay open', (tester) async {
     await tester.pumpWidget(screen(SilenceView(key: UniqueKey())));
 
     expect(find.text('Silence'), findsOneWidget);
-    expect(find.textContaining('restent ouverts'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Les onglets Candidats et Tendances restent ouverts.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('historique'), findsNothing);
   });
 
   group('TextLink', () {

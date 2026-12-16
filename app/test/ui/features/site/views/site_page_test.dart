@@ -183,7 +183,7 @@ void main() {
       await pumpView(tester, loaded(today()));
 
       expect(find.text('Vote fermé'), findsOneWidget);
-      expect(find.text('Ouverture à 08:00.'), findsOneWidget);
+      expect(find.text('Ouverture à 8h.'), findsOneWidget);
     });
 
     testWidgets('sends to tomorrow once the day is over', (tester) async {
@@ -192,7 +192,7 @@ void main() {
       );
       await pumpView(tester, loaded(day));
 
-      expect(find.text('Prochain vote demain à 08:00.'), findsOneWidget);
+      expect(find.text('Prochain vote demain à 8h.'), findsOneWidget);
     });
 
     testWidgets('says when the vote is paused', (tester) async {

@@ -98,7 +98,7 @@ class RecordSection extends StatelessWidget {
       trends.duels,
       (count) =>
           '${count > 1 ? 'duels disputés' : 'duel disputé'} '
-          '$_ofEvenings soirées',
+          '$_ofEvenings ${trends.evenings > 1 ? 'soirées' : 'soirée'}',
     );
     final streaks = _streaks;
     return Column(

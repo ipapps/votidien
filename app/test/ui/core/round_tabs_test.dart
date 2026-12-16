@@ -5,7 +5,7 @@ import 'package:votidien/ui/core/round_tabs.dart';
 import '../../helpers/fixtures.dart';
 
 void main() {
-  Widget tabs({int? initialRound, Widget? trailing}) {
+  Widget tabs({int? initialRound, Widget? trailing, Widget? firstTrailing}) {
     return themed(
       Scaffold(
         body: initialRound == null
@@ -13,12 +13,14 @@ void main() {
                 first: const Text('premier'),
                 second: const Text('second'),
                 trailing: trailing,
+                firstTrailing: firstTrailing,
               )
             : RoundTabs(
                 initialRound: initialRound,
                 first: const Text('premier'),
                 second: const Text('second'),
                 trailing: trailing,
+                firstTrailing: firstTrailing,
               ),
       ),
     );
@@ -102,5 +104,21 @@ void main() {
       tester.getTopLeft(find.text('Partager')).dx,
       greaterThan(tester.getTopRight(find.text('2nd tour')).dx),
     );
+  });
+
+  testWidgets('what belongs to the first round leaves with it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(tabs(firstTrailing: const Text('Partager')));
+    expect(find.text('Partager'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Partager')).dx,
+      greaterThan(tester.getTopRight(find.text('2nd tour')).dx),
+    );
+
+    await tester.tap(find.text('2nd tour'));
+    await tester.pump();
+    expect(find.text('Partager'), findsNothing);
+    expect(find.text('2nd tour'), findsOneWidget);
   });
 }

@@ -8,11 +8,15 @@ class FakeLinkLauncher extends UrlLauncherPlatform
   String? opened;
   PreferredLaunchMode? mode;
 
+  /// What the phone answers: a failure to throw, or none.
+  Exception? failure;
+
   @override
   LinkDelegate? get linkDelegate => null;
 
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
+    if (failure case final failure?) throw failure;
     opened = url;
     mode = options.mode;
     return true;

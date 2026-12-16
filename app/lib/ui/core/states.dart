@@ -82,7 +82,7 @@ class SilenceView extends StatelessWidget {
       title: 'Silence',
       message:
           "Autour de chaque tour de l'élection, le vote est coupé. "
-          "L'historique et la tendance restent ouverts.",
+          'Les onglets Candidats et Tendances restent ouverts.',
     );
   }
 }

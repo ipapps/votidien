@@ -281,6 +281,17 @@ void main() {
       expect(find.byType(BarRace), findsNothing);
     });
 
+    testWidgets('the share of the first round stays off the duel tab', (
+      tester,
+    ) async {
+      await pumpResults(tester, evening('2027-01-12'));
+
+      expect(find.byType(FirstRoundShareButton), findsNothing);
+      await tester.tap(find.text('1er tour'));
+      await tester.pump();
+      expect(find.byType(FirstRoundShareButton), findsOneWidget);
+    });
+
     testWidgets('wait for a missing first round, with nothing to share', (
       tester,
     ) async {

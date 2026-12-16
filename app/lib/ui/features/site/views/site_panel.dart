@@ -70,9 +70,9 @@ class _ClosedVote extends StatelessWidget {
       ),
       _ when _dayIsOver => (
         'Vote fermé',
-        'Prochain vote demain à ${today.hours.opens}.',
+        'Prochain vote demain à ${hourText(today.hours.opens)}.',
       ),
-      _ => ('Vote fermé', 'Ouverture à ${today.hours.opens}.'),
+      _ => ('Vote fermé', 'Ouverture à ${hourText(today.hours.opens)}.'),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

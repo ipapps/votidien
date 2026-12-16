@@ -137,7 +137,7 @@ class LatestResults extends StatelessWidget {
         const SizedBox(height: 12),
         RoundTabs(
           initialRound: firstShownRound(today, day),
-          trailing: frames.isEmpty
+          firstTrailing: frames.isEmpty
               ? null
               : FirstRoundShareButton(
                   frame: frames.last,

@@ -5,13 +5,15 @@ import 'package:votidien/ui/core/french_format.dart';
 /// Two tabs, [initialRound] shown first. Which one is open is purely visual
 /// state, so it stays in this widget and out of the Blocs. When the round to
 /// show first changes, at 20h for instance, the tabs follow it. [trailing]
-/// sits at the right end of the tabs.
+/// sits at the right end of the tabs, and [firstTrailing] there too, but only
+/// while the first round shows.
 class RoundTabs extends StatefulWidget {
   const RoundTabs({
     required this.first,
     required this.second,
     this.initialRound = 1,
     this.trailing,
+    this.firstTrailing,
     super.key,
   });
 
@@ -19,6 +21,7 @@ class RoundTabs extends StatefulWidget {
   final Widget second;
   final int initialRound;
   final Widget? trailing;
+  final Widget? firstTrailing;
 
   @override
   State<RoundTabs> createState() => _RoundTabsState();
@@ -49,7 +52,8 @@ class _RoundTabsState extends State<RoundTabs> {
                 selected: round == _round,
                 onTap: () => setState(() => _round = round),
               ),
-            if (widget.trailing case final trailing?) ...[
+            if (widget.trailing ?? (_round == 1 ? widget.firstTrailing : null)
+                case final trailing?) ...[
               const Spacer(),
               trailing,
             ],
