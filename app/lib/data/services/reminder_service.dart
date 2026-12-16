@@ -64,8 +64,8 @@ class ReminderService {
     for (final (index, reminder) in coming.indexed) {
       await _plugin.zonedSchedule(
         id: index,
-        title: reminder.kind.title,
-        body: reminder.kind.body,
+        title: reminder.title,
+        body: reminder.body,
         scheduledDate: TZDateTime.from(reminder.at, UTC),
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(_channelId, _channelName),

@@ -110,7 +110,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final round = today.openRound?.round;
       final live = round == null ? null : await _todayRepository.getLive();
       final (myDay, myDayRead) = await _readMyDay(today.day, shown, fresh);
-      await _reminderRepository.sync(today.reminders);
+      await _reminderRepository.sync(today.reminders, day: today.day);
 
       // The ballot may have opened during the read: the vote counts from the
       // state as it is now.

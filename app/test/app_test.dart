@@ -30,7 +30,9 @@ void main() {
     ).thenAnswer((_) async => candidatesById);
     when(votes.getMyDay).thenAnswer((_) async => null);
     final reminders = MockReminderRepository();
-    when(() => reminders.sync(any())).thenAnswer((_) async {});
+    when(
+      () => reminders.sync(any(), day: any(named: 'day')),
+    ).thenAnswer((_) async {});
     when(() => reminders.syncRenewal(any())).thenAnswer((_) async {});
     return Repositories(
       candidates: candidates,

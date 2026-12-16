@@ -189,6 +189,27 @@ void main() {
     ]);
   });
 
+  test('the last reminder rings with its own text', () async {
+    final last = Reminder(
+      at: DateTime.utc(2027, 1, 13, 7),
+      kind: ReminderKind.voteOpens,
+      last: true,
+    );
+
+    await service.replaceAll([last]);
+
+    verify(
+      () => plugin.zonedSchedule(
+        id: 0,
+        title: last.title,
+        body: last.body,
+        scheduledDate: TZDateTime.utc(2027, 1, 13, 7),
+        notificationDetails: any(named: 'notificationDetails'),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      ),
+    ).called(1);
+  });
+
   test('a reminder due within seconds is left out, not refused', () async {
     final soon = Reminder(
       at: DateTime.utc(2027, 1, 12, 20, 0, 30),

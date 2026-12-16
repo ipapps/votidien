@@ -70,7 +70,9 @@ void main() {
       resultsRepository.getHistory,
     ).thenAnswer((_) async => const [closedDay]);
     when(voteRepository.getMyDay).thenAnswer((_) async => null);
-    when(() => reminderRepository.sync(any())).thenAnswer((_) async {});
+    when(
+      () => reminderRepository.sync(any(), day: any(named: 'day')),
+    ).thenAnswer((_) async {});
     when(() => reminderRepository.syncRenewal(any())).thenAnswer((_) async {});
   });
 
@@ -588,7 +590,9 @@ void main() {
     await settle();
     await settle();
 
-    verify(() => reminderRepository.sync(reminders)).called(1);
+    verify(
+      () => reminderRepository.sync(reminders, day: '2027-01-12'),
+    ).called(1);
     await bloc.close();
   });
 

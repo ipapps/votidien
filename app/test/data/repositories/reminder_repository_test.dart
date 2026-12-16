@@ -28,6 +28,7 @@ void main() {
   late MockSecureStore store;
   String? storedEnd;
 
+  const day = '2027-01-12';
   final now = DateTime.utc(2027, 1, 12, 9);
   final opening = Reminder(
     at: DateTime.utc(2027, 1, 13, 7),
@@ -103,39 +104,39 @@ void main() {
     test('programs nothing while reminders are off', () async {
       enabled(on: false);
 
-      await build().sync([opening]);
+      await build().sync([opening], day: day);
 
       verifyNever(() => service.replaceAll(any()));
     });
 
     test('programs the list of the day', () async {
-      await build().sync([opening, results]);
+      await build().sync([opening, results], day: day);
 
       expect(programmed(), hasLength(2));
     });
 
     test('an opening rings on time at the earliest', () async {
-      await build().sync([opening]);
+      await build().sync([opening], day: day);
 
       expect(programmed().single.at, opening.at);
     });
 
     test('an opening rings within five minutes', () async {
-      await build(random: HighestRandom()).sync([opening]);
+      await build(random: HighestRandom()).sync([opening], day: day);
 
       final delay = programmed().single.at.difference(opening.at);
       expect(delay, const Duration(seconds: 299));
     });
 
     test('a result waits for its publication', () async {
-      await build().sync([results]);
+      await build().sync([results], day: day);
 
       final delay = programmed().single.at.difference(results.at);
       expect(delay, const Duration(seconds: 20));
     });
 
     test('a result rings within a minute and twenty seconds', () async {
-      await build(random: HighestRandom()).sync([results]);
+      await build(random: HighestRandom()).sync([results], day: day);
 
       final delay = programmed().single.at.difference(results.at);
       expect(delay, const Duration(seconds: 79));
@@ -147,7 +148,7 @@ void main() {
         kind: ReminderKind.voteOpens,
       );
 
-      await build().sync([past, results]);
+      await build().sync([past, results], day: day);
 
       expect(programmed().single.kind, ReminderKind.firstResults);
     });
@@ -158,7 +159,7 @@ void main() {
         kind: ReminderKind.firstResults,
       );
 
-      await build().sync([exact]);
+      await build().sync([exact], day: day);
 
       expect(programmed(), isEmpty);
     });
@@ -166,8 +167,8 @@ void main() {
     test('the same list changes nothing', () async {
       final repository = build();
 
-      await repository.sync([opening, results]);
-      await repository.sync([opening, results]);
+      await repository.sync([opening, results], day: day);
+      await repository.sync([opening, results], day: day);
 
       verify(() => service.replaceAll(any())).called(1);
     });
@@ -175,9 +176,9 @@ void main() {
     test('a new list replaces the old one', () async {
       final repository = build();
 
-      await repository.sync([opening]);
-      await repository.sync([results]);
-      await repository.sync([results, opening]);
+      await repository.sync([opening], day: day);
+      await repository.sync([results], day: day);
+      await repository.sync([results, opening], day: day);
 
       verify(() => service.replaceAll(any())).called(3);
     });
@@ -185,14 +186,14 @@ void main() {
     test('an empty list clears what was programmed', () async {
       final repository = build();
 
-      await repository.sync([opening]);
-      await repository.sync(const []);
+      await repository.sync([opening], day: day);
+      await repository.sync(const [], day: day);
 
       verify(() => service.replaceAll(any())).called(2);
     });
 
     test('an empty list on the first reading still clears', () async {
-      await build().sync(const []);
+      await build().sync(const [], day: day);
 
       verify(() => service.replaceAll(any())).called(1);
     });
@@ -200,8 +201,8 @@ void main() {
     test('an empty list is applied only once', () async {
       final repository = build();
 
-      await repository.sync(const []);
-      await repository.sync(const []);
+      await repository.sync(const [], day: day);
+      await repository.sync(const [], day: day);
 
       verify(() => service.replaceAll(any())).called(1);
     });
@@ -215,7 +216,79 @@ void main() {
     test('a failure never reaches the screen', () async {
       when(() => service.replaceAll(any())).thenThrow(Exception('phone'));
 
-      await expectLater(build().sync([opening]), completes);
+      await expectLater(build().sync([opening], day: day), completes);
+    });
+  });
+
+  group('the seventh day', () {
+    Reminder at(int date, int hour, ReminderKind kind, {int minute = 0}) {
+      return Reminder(
+        at: DateTime.utc(2027, 1, date, hour, minute),
+        kind: kind,
+      );
+    }
+
+    final week = [
+      at(17, 7, ReminderKind.voteOpens),
+      at(17, 19, ReminderKind.dayResults),
+      at(18, 7, ReminderKind.voteOpens),
+      at(18, 17, ReminderKind.firstResults),
+      at(18, 19, ReminderKind.dayResults),
+    ];
+
+    List<bool> lasts() => [for (final reminder in programmed()) reminder.last];
+
+    test('its first reminder says that the reminders stop', () async {
+      await build().sync(week, day: day);
+
+      final list = programmed();
+      expect(
+        [for (final reminder in list) reminder.last],
+        [
+          false,
+          false,
+          true,
+          false,
+          false,
+        ],
+      );
+      expect(list[2].at, DateTime.utc(2027, 1, 18, 7));
+    });
+
+    test('a list that stops sooner says nothing', () async {
+      await build().sync(week.take(2).toList(), day: day);
+
+      expect(lasts(), [false, false]);
+    });
+
+    test('it counts from the day of the list', () async {
+      await build().sync(week, day: '2027-01-11');
+
+      expect(lasts(), [true, false, false, false, false]);
+    });
+
+    test('the earliest of the day is the one, in any order', () async {
+      await build().sync(week.reversed.toList(), day: day);
+
+      expect(lasts(), [false, false, true, false, false]);
+    });
+
+    test('the seventh day starts at midnight, in UTC', () async {
+      await build().sync([
+        at(17, 23, ReminderKind.dayResults, minute: 59),
+        at(18, 0, ReminderKind.voteOpens),
+      ], day: day);
+
+      expect(lasts(), [false, true]);
+    });
+
+    test('the same list on the same day changes nothing', () async {
+      final repository = build();
+
+      await repository.sync(week, day: day);
+      await repository.sync(week, day: day);
+
+      verify(() => service.replaceAll(any())).called(1);
     });
   });
 
@@ -223,7 +296,7 @@ void main() {
     test('asks the phone, remembers, then programs', () async {
       enabled(on: false);
       final repository = build();
-      await repository.sync([opening]);
+      await repository.sync([opening], day: day);
 
       expect(await repository.enable(), isTrue);
 
@@ -275,14 +348,14 @@ void main() {
       storedEnd = end.toIso8601String();
       enabled(on: false);
 
-      await build().sync([opening]);
+      await build().sync([opening], day: day);
 
       expect(programmed().single.kind, ReminderKind.renewalEnded);
     });
 
     test('rings next to the reminders', () async {
       final repository = build();
-      await repository.sync([opening]);
+      await repository.sync([opening], day: day);
       clearInteractions(service);
 
       await repository.syncRenewal(end);
@@ -329,7 +402,7 @@ void main() {
   group('disable', () {
     test('forgets the choice and cancels the reminders', () async {
       final repository = build();
-      await repository.sync([opening]);
+      await repository.sync([opening], day: day);
       clearInteractions(service);
       enabled(on: false);
 
@@ -361,7 +434,7 @@ void main() {
       final slow = Completer<void>();
       when(() => service.replaceAll(any())).thenAnswer((_) => slow.future);
       final repository = build();
-      await repository.sync([opening, results]);
+      await repository.sync([opening, results], day: day);
       final renewal = repository.syncRenewal(end);
       await pumpEventQueue();
 
@@ -384,11 +457,11 @@ void main() {
     test('a failed programming lets the next one run', () async {
       when(() => service.replaceAll(any())).thenThrow(Exception('refused'));
       final repository = build();
-      await repository.sync([opening]);
+      await repository.sync([opening], day: day);
       verify(() => service.replaceAll(any())).called(1);
       when(() => service.replaceAll(any())).thenAnswer((_) async {});
 
-      await repository.sync([opening, results]);
+      await repository.sync([opening, results], day: day);
 
       expect(programmed(), hasLength(2));
     });

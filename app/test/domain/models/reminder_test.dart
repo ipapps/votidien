@@ -26,12 +26,46 @@ void main() {
   });
 
   test('the time and the kind each tell two reminders apart', () {
-    Reminder build({int hour = 7, ReminderKind kind = ReminderKind.voteOpens}) {
-      return Reminder(at: DateTime.utc(2027, 1, 13, hour), kind: kind);
+    Reminder build({
+      int hour = 7,
+      ReminderKind kind = ReminderKind.voteOpens,
+      bool last = false,
+    }) {
+      return Reminder(
+        at: DateTime.utc(2027, 1, 13, hour),
+        kind: kind,
+        last: last,
+      );
     }
 
     expect(build(), build());
     expect(build(hour: 8), isNot(build()));
     expect(build(kind: ReminderKind.duelOpens), isNot(build()));
+    expect(build(last: true), isNot(build()));
+  });
+
+  test('a reminder says what its kind says', () {
+    final plain = Reminder(
+      at: DateTime.utc(2027, 1, 13, 7),
+      kind: ReminderKind.duelOpens,
+    );
+
+    expect(plain.last, isFalse);
+    expect(plain.title, 'Le vote est ouvert');
+    expect(plain.body, 'Le duel du jour commence.');
+  });
+
+  test('the last one says that the reminders stop', () {
+    final last = Reminder(
+      at: DateTime.utc(2027, 1, 13, 7),
+      kind: ReminderKind.voteOpens,
+      last: true,
+    );
+
+    expect(last.title, 'Le vote est ouvert');
+    expect(
+      last.body,
+      "Vos rappels s'arrêtent ce soir. Ouvrez Votidien pour les garder.",
+    );
   });
 }

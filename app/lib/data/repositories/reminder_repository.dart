@@ -15,6 +15,9 @@ const _openingSpreadSeconds = 300;
 const _resultDelaySeconds = 20;
 const _resultSpreadSeconds = 60;
 
+/// The server lists the reminders of seven days, today included.
+const _listedDays = 7;
+
 class ReminderRepository {
   ReminderRepository({
     required this._service,
@@ -44,11 +47,12 @@ class ReminderRepository {
     }
   }
 
-  /// Takes the list of today's file. The same list changes nothing, since the
-  /// file is read every half minute.
-  Future<void> sync(List<Reminder> reminders) async {
-    if (_sameAsLatest(reminders)) return;
-    _latest = reminders;
+  /// Takes the list of today's file, whose day is [day]. The same list changes
+  /// nothing, since the file is read every half minute.
+  Future<void> sync(List<Reminder> reminders, {required String day}) async {
+    final listed = _withLast(reminders, day);
+    if (_sameAsLatest(listed)) return;
+    _latest = listed;
     try {
       if (await isEnabled() || await _renewalEnd() != null) {
         await _program();
@@ -56,6 +60,32 @@ class ReminderRepository {
     } on Exception {
       return;
     }
+  }
+
+  /// The first reminder of the seventh day says that the reminders stop that
+  /// evening. A list that ends sooner, at the silence or after the election,
+  /// says nothing: opening the app would bring no other reminder.
+  List<Reminder> _withLast(List<Reminder> reminders, String day) {
+    final today = DateTime.parse(day);
+    // Midnight in UTC falls after the last closing in Paris of the day before,
+    // and before the first opening of the day.
+    final lastDay = DateTime.utc(
+      today.year,
+      today.month,
+      today.day + _listedDays - 1,
+    );
+    Reminder? first;
+    for (final reminder in reminders) {
+      if (reminder.at.isBefore(lastDay)) continue;
+      if (first == null || reminder.at.isBefore(first.at)) first = reminder;
+    }
+    return [
+      for (final reminder in reminders)
+        if (identical(reminder, first))
+          Reminder(at: reminder.at, kind: reminder.kind, last: true)
+        else
+          reminder,
+    ];
   }
 
   bool _sameAsLatest(List<Reminder> reminders) {
@@ -131,7 +161,11 @@ class ReminderRepository {
     final renewalEnd = await _renewalEnd();
     final coming = [
       for (final reminder in [...?daily, ?renewalEnd])
-        Reminder(at: reminder.at.add(_delayOf(reminder)), kind: reminder.kind),
+        Reminder(
+          at: reminder.at.add(_delayOf(reminder)),
+          kind: reminder.kind,
+          last: reminder.last,
+        ),
     ].where((reminder) => reminder.at.isAfter(now)).toList();
     await _service.replaceAll(coming);
   }

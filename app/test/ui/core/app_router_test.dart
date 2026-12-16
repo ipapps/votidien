@@ -43,7 +43,9 @@ void main() {
     when(votes.getMyDay).thenAnswer((_) async => null);
     when(() => session.providers).thenReturn(const [SignInProvider.google]);
     final reminders = MockReminderRepository();
-    when(() => reminders.sync(any())).thenAnswer((_) async {});
+    when(
+      () => reminders.sync(any(), day: any(named: 'day')),
+    ).thenAnswer((_) async {});
     when(() => reminders.syncRenewal(any())).thenAnswer((_) async {});
     when(reminders.isEnabled).thenAnswer((_) async => false);
 

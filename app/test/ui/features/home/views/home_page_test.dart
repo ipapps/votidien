@@ -85,7 +85,9 @@ void main() {
     ).thenAnswer((_) async => candidatesById);
     when(voteRepository.getMyDay).thenAnswer((_) async => null);
     final reminderRepository = MockReminderRepository();
-    when(() => reminderRepository.sync(any())).thenAnswer((_) async {});
+    when(
+      () => reminderRepository.sync(any(), day: any(named: 'day')),
+    ).thenAnswer((_) async {});
     when(() => reminderRepository.syncRenewal(any())).thenAnswer((_) async {});
 
     await tester.pumpWidget(

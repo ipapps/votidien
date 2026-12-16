@@ -25,11 +25,21 @@ enum ReminderKind {
 }
 
 class Reminder extends Equatable {
-  const Reminder({required this.at, required this.kind});
+  const Reminder({required this.at, required this.kind, this.last = false});
 
   final DateTime at;
   final ReminderKind kind;
 
+  /// The first reminder of the last day this phone knows of: past that
+  /// evening, nothing rings until the app is opened again.
+  final bool last;
+
+  String get title => kind.title;
+
+  String get body => last
+      ? "Vos rappels s'arrêtent ce soir. Ouvrez Votidien pour les garder."
+      : kind.body;
+
   @override
-  List<Object> get props => [at, kind];
+  List<Object> get props => [at, kind, last];
 }
