@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Mutations of Dart code, as `dart format` writes it: a binary operator
      always stands between two spaces, so a generic type or a negative
-     number is never mistaken for one. -->
+     number is never mistaken for one. The numbers and the arithmetic are in
+     mutation_rules_numbers.xml, which spares the interface. -->
 <mutations version="1.2">
   <rules>
     <!-- Logic -->
@@ -24,16 +25,6 @@
     <literal text=" &lt;= " id="le"><mutation text=" &lt; "/></literal>
     <literal text=" &gt; " id="gt"><mutation text=" &gt;= "/></literal>
     <literal text=" &gt;= " id="ge"><mutation text=" &gt; "/></literal>
-    <!-- Arithmetic -->
-    <literal text=" + " id="add"><mutation text=" - "/></literal>
-    <literal text=" - " id="sub"><mutation text=" + "/></literal>
-    <literal text=" * " id="mul"><mutation text=" + "/></literal>
-    <literal text=" / " id="div"><mutation text=" * "/></literal>
-    <literal text=" ~/ " id="intdiv"><mutation text=" * "/></literal>
-    <literal text=" % " id="mod"><mutation text=" ~/ "/></literal>
-    <literal text=" += " id="add.assign"><mutation text=" = "/></literal>
-    <literal text=" -= " id="sub.assign"><mutation text=" = "/></literal>
-    <regex pattern="([\s(\[,:=])(\d+)([\s)\],;])" id="number"><mutation text="$1($2 + 1)$3"/></regex>
     <!-- Values that fall back -->
     <regex pattern=" \?\? ([^;,)\]]+)" id="ifnull.remove"><mutation text=""/></regex>
     <literal text=" ??= " id="ifnull.assign"><mutation text=" = "/></literal>
@@ -53,9 +44,11 @@
     <token begin="export &apos;" end="&apos;;"/>
     <token begin="part &apos;" end="&apos;;"/>
     <token begin="part of &apos;" end="&apos;;"/>
-    <!-- A loop changed into an endless one would only wait for the timeout. -->
-    <regex pattern="[\s]for[\s]*\(.*?\)[\s]*\{" dotAll="true"/>
-    <regex pattern="[\s]while[\s]*\(.*?\)[\s]*\{" dotAll="true"/>
+    <!-- A counted loop changed into an endless one would only wait for the
+         timeout: its header alone, on its line, is spared. A loop over a
+         collection always ends, so it is mutated whole. -->
+    <regex pattern="[\s]for \([^;\n]*;[^\n]*\) \{"/>
+    <regex pattern="[\s]while \([^\n]*\) \{"/>
   </exclude>
   <threshold failure="100">
     <rating over="99.99" name="A"/>
