@@ -133,9 +133,11 @@ class RaceRow extends StatelessWidget {
     );
   }
 
+  /// Measures [text] as it is drawn, with the style it inherits.
   double _width(BuildContext context, String text, TextStyle style) {
+    final drawn = DefaultTextStyle.of(context).style.merge(style);
     final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
+      text: TextSpan(text: text, style: drawn),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,

@@ -14,7 +14,9 @@ const _longestReplay = Duration(seconds: 15);
 /// How long a replay of [evenings] lasts, from the first to the last.
 Duration replayDuration(int evenings) {
   final paced = _dayDuration * max(evenings - 1, 1);
-  return paced < _longestReplay ? paced : _longestReplay;
+  return Duration(
+    microseconds: min(paced.inMicroseconds, _longestReplay.inMicroseconds),
+  );
 }
 
 /// One evening of a replay, as its top line shows it.
