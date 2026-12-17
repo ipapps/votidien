@@ -17,11 +17,17 @@ const blankSecond = RaceFrame(
 );
 
 void main() {
-  Widget race(List<RaceFrame> frames) {
+  Widget race(List<RaceFrame> frames, {double? width}) {
     return themed(
       Scaffold(
         body: SingleChildScrollView(
-          child: BarRace(frames: frames, candidates: candidatesById),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: BarRace(frames: frames, candidates: candidatesById),
+            ),
+          ),
         ),
       ),
     );
@@ -304,6 +310,137 @@ void main() {
 
       expect(find.byType(RaceTimeline), findsNothing);
       expect(find.text('Vote blanc'), findsNothing);
+    });
+  });
+
+  group('the names', () {
+    /// Every evening of a replay where Basile runs from a short bar to a
+    /// long one.
+    const replay = [
+      RaceFrame(
+        day: '2027-01-10',
+        shares: {'alix': 600, 'basile': 100, 'camille': 300},
+      ),
+      blankSecond,
+      RaceFrame(
+        day: '2027-01-12',
+        shares: {'alix': 400, 'basile': 380, 'camille': 220},
+      ),
+    ];
+
+    List<bool> above(WidgetTester tester) {
+      return [
+        for (final row in tester.widgetList<RaceRow>(find.byType(RaceRow)))
+          row.sizes.namesAbove,
+      ];
+    }
+
+    testWidgets('stay on the lines of their bars while they fit', (
+      tester,
+    ) async {
+      await tester.pumpWidget(race(replay, width: 2000));
+
+      expect(above(tester), everyElement(isFalse));
+      expect(
+        tester.getSize(find.byType(RaceRow).first).height,
+        raceRowHeight,
+      );
+    });
+
+    /// A text a little larger than usual.
+    void larger(WidgetTester tester) {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
+
+    testWidgets('keep their lines when the usual text cuts none at rest', (
+      tester,
+    ) async {
+      // Basile fits after his share on the first evening and in his bar on
+      // the second: he would be cut only on the way between.
+      await tester.pumpWidget(
+        race(const [
+          RaceFrame(day: '2027-01-10', shares: {'alix': 600, 'basile': 100}),
+          RaceFrame(day: '2027-01-11', shares: {'alix': 400, 'basile': 380}),
+        ], width: 420),
+      );
+
+      expect(above(tester), everyElement(isFalse));
+      expect(
+        tester.getSize(find.byType(RaceRow).first).height,
+        raceRowHeight,
+      );
+    });
+
+    testWidgets('all go over their bars when the usual text cuts one', (
+      tester,
+    ) async {
+      // On the first evening, Camille Aubert fits neither in her bar nor
+      // after her share.
+      await tester.pumpWidget(race(replay, width: 420));
+
+      expect(above(tester), [true, true, true, true]);
+    });
+
+    testWidgets('all go over their bars when a larger text would cut one', (
+      tester,
+    ) async {
+      larger(tester);
+      await tester.pumpWidget(race(replay, width: 420));
+
+      expect(above(tester), [true, true, true, true]);
+      final row = tester.widget<RaceRow>(find.byType(RaceRow).first);
+      expect(
+        tester.getSize(find.byType(RaceRow).first).height,
+        row.sizes.barLine + row.sizes.nameLine,
+      );
+    });
+
+    testWidgets('an evening without votes leaves them on their lines', (
+      tester,
+    ) async {
+      larger(tester);
+      await tester.pumpWidget(
+        race(const [
+          RaceFrame(
+            day: '2027-01-11',
+            shares: {'alix': 0, 'basile': 0, 'camille': 0},
+          ),
+        ], width: 420),
+      );
+
+      expect(above(tester), everyElement(isFalse));
+    });
+
+    testWidgets('a name judges by the shares it shows', (tester) async {
+      // 656 wide, Camille Aubert has a bar about 246 long: too short to hold
+      // the name, short enough to leave it room after « 5,0 % », not after
+      // « 99,9 % ».
+      larger(tester);
+      await tester.pumpWidget(
+        race(const [
+          RaceFrame(day: '2027-01-11', shares: {'alix': 100, 'camille': 50}),
+        ], width: 656),
+      );
+
+      expect(above(tester), everyElement(isFalse));
+    });
+
+    testWidgets('an evening without votes leaves the others to judge', (
+      tester,
+    ) async {
+      larger(tester);
+      await tester.pumpWidget(
+        race(const [
+          RaceFrame(
+            day: '2027-01-09',
+            shares: {'alix': 0, 'basile': 0, 'camille': 0},
+          ),
+          ...replay,
+        ], width: 420),
+      );
+
+      expect(above(tester), everyElement(isTrue));
     });
   });
 }

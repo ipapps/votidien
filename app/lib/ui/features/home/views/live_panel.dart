@@ -3,6 +3,7 @@ import 'package:votidien/domain/models/today.dart';
 import 'package:votidien/ui/core/blue_panel.dart';
 import 'package:votidien/ui/core/day_strip.dart';
 import 'package:votidien/ui/core/french_format.dart';
+import 'package:votidien/ui/core/text_scaling.dart';
 import 'package:votidien/ui/core/theme.dart';
 import 'package:votidien/ui/features/home/bloc/home_bloc.dart';
 import 'package:votidien/ui/features/home/views/open_vote.dart';
@@ -89,21 +90,41 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Expanded(
-          child: Text(
-            "Aujourd'hui",
-            style: displayStyle(36, color: baroWhite),
-          ),
-        ),
-        Text(longDayText(day), style: bodyStyle(15, color: baroWhite)),
-      ],
+    const title = "Aujourd'hui";
+    final titleStyle = displayStyle(36, color: baroWhite);
+    final date = longDayText(day);
+    final dateStyle = bodyStyle(15, color: baroWhite);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final needed =
+            textSize(context, title, titleStyle).width +
+            _headerGap +
+            textSize(context, date, dateStyle).width;
+        // A large text puts the date under the title, rather than cut it.
+        if (needed > constraints.maxWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: titleStyle),
+              Text(date, style: dateStyle),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(child: Text(title, style: titleStyle)),
+            Text(date, style: dateStyle),
+          ],
+        );
+      },
     );
   }
 }
+
+/// The least space between the title and the date, side by side.
+const _headerGap = 8.0;
 
 /// The few seconds between a closing and its results: the vote is over, the
 /// count is under way, and the home looks again on its own.

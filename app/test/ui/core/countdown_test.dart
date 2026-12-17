@@ -56,6 +56,22 @@ void main() {
       ]);
     });
 
+    testWidgets('the box of a figure grows with the text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(minuteLeft(() => DateTime(2027)));
+
+      final box = tester.widget<SizedBox>(
+        find
+            .descendant(
+              of: find.byType(Countdown),
+              matching: find.byType(SizedBox),
+            )
+            .first,
+      );
+      expect(box.width, closeTo(40 * 1012 / 2048, 1e-9));
+    });
+
     testWidgets('counts down every second', (tester) async {
       var now = DateTime(2027);
       await tester.pumpWidget(minuteLeft(() => now));

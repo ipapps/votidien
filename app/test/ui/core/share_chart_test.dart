@@ -5,6 +5,7 @@ import 'package:votidien/domain/use_cases/share_series.dart';
 import 'package:votidien/ui/core/share_chart.dart';
 
 import '../../helpers/fixtures.dart';
+import '../../helpers/fonts.dart';
 
 void main() {
   const line = ShareSeries(candidateId: 'alix', shares: [300, null, 523]);
@@ -297,5 +298,123 @@ void main() {
     );
 
     expect(find.text('Alix'), findsOneWidget);
+  });
+
+  group('with a large text', () {
+    setUpAll(loadRealFonts);
+
+    /// A fortnight of dates, as the sheet of a candidate shows them.
+    final fortnight = [
+      for (var day = 1; day <= 14; day++)
+        '${day.toString().padLeft(2, '0')}/01',
+    ];
+
+    Future<void> chartAt(
+      WidgetTester tester, {
+      required double width,
+      required double textScale,
+    }) async {
+      tester.view
+        ..physicalSize = Size(width, 800)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        themed(
+          Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: ShareChart(
+                lines: const [
+                  ChartLine(
+                    label: 'Alix',
+                    color: Colors.blue,
+                    dash: null,
+                    shares: [
+                      312,
+                      287,
+                      345,
+                      298,
+                      321,
+                      334,
+                      301,
+                      289,
+                      315,
+                      342,
+                      308,
+                      296,
+                      327,
+                      319,
+                    ],
+                  ),
+                ],
+                labels: fortnight,
+                description: 'Une courbe',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    List<Rect> dates(WidgetTester tester) {
+      return [
+        for (final element in find.textContaining('/01').evaluate())
+          tester.getRect(find.byWidget(element.widget)),
+      ];
+    }
+
+    testWidgets('keeps its sizes at the usual text size', (tester) async {
+      await chartAt(tester, width: 375, textScale: 1);
+
+      final titles = tester
+          .widget<LineChart>(find.byType(LineChart))
+          .data
+          .titlesData;
+      expect(titles.leftTitles.sideTitles.reservedSize, 44);
+      // Room for a date and the space over it, and the curves keep 194.
+      final bottom = titles.bottomTitles.sideTitles.reservedSize;
+      expect(
+        bottom,
+        greaterThanOrEqualTo(tester.getSize(find.text('01/01')).height + 8),
+      );
+      expect(tester.getSize(find.byType(ShareChart)).height, 194 + bottom);
+      expect(dates(tester), hasLength(4));
+    });
+
+    testWidgets('makes room for its labels, whole and inside it', (
+      tester,
+    ) async {
+      await chartAt(tester, width: 375, textScale: 2);
+
+      final chart = tester.getRect(find.byType(ShareChart));
+      expect(chart.height, greaterThan(220));
+      final percent = tester.getRect(find.text('30\u00A0%'));
+      // One line of 26 points, not two.
+      expect(percent.height, lessThan(26 * 1.5));
+      expect(percent.left, greaterThanOrEqualTo(chart.left));
+      final boxes = dates(tester);
+      for (final box in boxes) {
+        expect(box.bottom, lessThanOrEqualTo(chart.bottom));
+        expect(box.left, greaterThanOrEqualTo(chart.left));
+        expect(box.right, lessThanOrEqualTo(chart.right));
+        expect(box.overlaps(percent), isFalse);
+      }
+      for (final (index, box) in boxes.indexed.skip(1)) {
+        expect(box.left, greaterThan(boxes[index - 1].right));
+      }
+    });
+
+    testWidgets('shows fewer dates when four no longer fit', (tester) async {
+      await chartAt(tester, width: 260, textScale: 2);
+
+      final boxes = dates(tester);
+      expect(boxes.length, lessThan(4));
+      for (final (index, box) in boxes.indexed.skip(1)) {
+        expect(box.left, greaterThan(boxes[index - 1].right));
+      }
+    });
   });
 }

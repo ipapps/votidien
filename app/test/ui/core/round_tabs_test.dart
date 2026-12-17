@@ -121,4 +121,39 @@ void main() {
     expect(find.text('Partager'), findsNothing);
     expect(find.text('2nd tour'), findsOneWidget);
   });
+
+  testWidgets('what follows sits at the right edge of the screen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(tabs(trailing: const Text('Partager')));
+
+    expect(
+      tester.getTopRight(find.text('Partager')).dx,
+      tester.getTopRight(find.byType(RoundTabs)).dx,
+    );
+  });
+
+  testWidgets('a line wider than the screen scrolls sideways', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(300, 600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      tabs(
+        trailing: const SizedBox(width: 120, child: Text('Partager')),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(tester.getTopRight(find.text('Partager')).dx, greaterThan(300));
+
+    await tester.drag(find.text('1er tour'), const Offset(-300, 0));
+    await tester.pump();
+    expect(
+      tester.getTopRight(find.text('Partager')).dx,
+      lessThanOrEqualTo(300),
+    );
+  });
 }

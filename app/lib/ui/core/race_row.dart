@@ -5,22 +5,15 @@ import 'package:votidien/domain/models/candidate.dart';
 import 'package:votidien/ui/core/candidate_looks.dart';
 import 'package:votidien/ui/core/french_format.dart';
 import 'package:votidien/ui/core/portrait.dart';
+import 'package:votidien/ui/core/race_zone.dart';
+import 'package:votidien/ui/core/text_scaling.dart';
 import 'package:votidien/ui/core/theme.dart';
-
-/// The height of one line of the race.
-const raceRowHeight = 34.0;
-
-const _barHeight = 28.0;
-const _photo = 32.0;
-const _gap = 6.0;
-const _valueWidth = 64.0;
-const _inset = 12.0;
-const _nameGap = 10.0;
 
 /// One candidate in the race: a thick bar in their look, the photo at its tip,
 /// the share right after. The name sits in the bar when it fits and the look
-/// allows it, after the share otherwise. The blank vote has no candidate, and
-/// a ballot box stands for the photo.
+/// allows it, after the share otherwise, or over the bar when [sizes] puts
+/// every name there. The blank vote has no candidate, and a ballot box stands
+/// for the photo.
 class RaceRow extends StatelessWidget {
   const RaceRow({
     required this.name,
@@ -28,6 +21,7 @@ class RaceRow extends StatelessWidget {
     required this.look,
     required this.share,
     required this.fill,
+    this.sizes = const RaceSizes(),
     super.key,
   });
 
@@ -41,39 +35,73 @@ class RaceRow extends StatelessWidget {
   /// The length of the bar, 1 for the leader of the moment.
   final double fill;
 
+  final RaceSizes sizes;
+
   @override
   Widget build(BuildContext context) {
-    final nameStyle = bodyStyle(15, weight: FontWeight.w700, color: baroBlue);
-    final valueStyle = displayStyle(18, color: baroBlue);
+    final nameStyle = raceNameStyle();
+    final valueStyle = raceValueStyle();
     final value = percentText(share.round());
+    final top = sizes.namesAbove ? sizes.nameLine : 0.0;
+    final photo = sizes.photo;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final room = constraints.maxWidth - _photo / 2 - _gap - _valueWidth;
-        final length = max(fill * room, _photo / 2);
-        final nameWidth = _width(context, name, nameStyle);
-        final fitsInBar = nameWidth + 2 * _inset + _photo / 2 <= length;
-        final valueLeft = length + _photo / 2 + _gap;
+        final room = constraints.maxWidth - photo / 2 - raceGap - sizes.value;
+        final length = max(fill * room, photo / 2);
+        final nameWidth = textSize(context, name, nameStyle).width;
+        final fitsInBar = nameWidth + 2 * raceInset + photo / 2 <= length;
+        final valueLeft = length + photo / 2 + raceGap;
         final nameLeft =
-            valueLeft + _width(context, value, valueStyle) + _nameGap;
+            valueLeft +
+            textSize(context, value, valueStyle).width +
+            raceNameGap;
         final fitsAfter = nameWidth <= constraints.maxWidth - nameLeft;
         // Stripes would cut through a name, so it goes after the share, or on
         // a white label in the bar when a long bar leaves no room after it.
-        final inside = fitsInBar && (look.takesText || !fitsAfter);
+        final inside =
+            !sizes.namesAbove && fitsInBar && (look.takesText || !fitsAfter);
         final onLabel = inside && !look.takesText;
+        Widget label({
+          required double left,
+          required double width,
+          required Widget child,
+        }) {
+          return _Label(
+            left: left,
+            top: top,
+            width: width,
+            height: sizes.barLine,
+            child: child,
+          );
+        }
+
         return Stack(
           clipBehavior: Clip.none,
           children: [
+            if (sizes.namesAbove)
+              Positioned(
+                left: 0,
+                top: 0,
+                right: 0,
+                height: sizes.nameLine,
+                // A name wider than the whole line shrinks rather than breaks.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(name, maxLines: 1, style: nameStyle),
+                ),
+              ),
             Positioned(
               left: 0,
-              top: (raceRowHeight - _barHeight) / 2,
+              top: top + (sizes.barLine - sizes.bar) / 2,
               width: length,
-              height: _barHeight,
+              height: sizes.bar,
               child: LookBar(look: look),
             ),
             if (inside)
-              _Label(
-                left: _inset,
-                width: length - _inset - _photo / 2,
+              label(
+                left: raceInset,
+                width: length - raceInset - photo / 2,
                 child: onLabel
                     ? DecoratedBox(
                         decoration: const BoxDecoration(
@@ -92,8 +120,8 @@ class RaceRow extends StatelessWidget {
                       ),
               ),
             Positioned(
-              left: length - _photo / 2,
-              top: (raceRowHeight - _photo) / 2,
+              left: length - photo / 2,
+              top: top + (sizes.barLine - photo) / 2,
               child: DecoratedBox(
                 decoration: const BoxDecoration(
                   color: baroWhite,
@@ -104,20 +132,20 @@ class RaceRow extends StatelessWidget {
                   child: switch (candidate) {
                     final candidate? => Portrait(
                       candidate: candidate,
-                      size: _photo - 4,
+                      size: photo - 4,
                     ),
-                    null => const _BallotBox(),
+                    null => _BallotBox(size: photo - 4),
                   },
                 ),
               ),
             ),
-            _Label(
+            label(
               left: valueLeft,
-              width: _valueWidth,
+              width: sizes.value,
               child: Text(value, maxLines: 1, style: valueStyle),
             ),
-            if (!inside)
-              _Label(
+            if (!inside && !sizes.namesAbove)
+              label(
                 left: nameLeft,
                 width: max(constraints.maxWidth - nameLeft, 0),
                 child: Text(
@@ -132,53 +160,53 @@ class RaceRow extends StatelessWidget {
       },
     );
   }
-
-  /// Measures [text] as it is drawn, with the style it inherits.
-  double _width(BuildContext context, String text, TextStyle style) {
-    final drawn = DefaultTextStyle.of(context).style.merge(style);
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: drawn),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
 }
 
 /// The tip of the blank vote's bar, where a candidate has their photo.
 class _BallotBox extends StatelessWidget {
-  const _BallotBox();
+  const _BallotBox({required this.size});
+
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox.square(
-      dimension: _photo - 4,
+    return SizedBox.square(
+      dimension: size,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: baroOff, shape: BoxShape.circle),
-        child: Icon(Icons.how_to_vote_outlined, size: 16, color: baroBlue),
+        decoration: const BoxDecoration(color: baroOff, shape: BoxShape.circle),
+        child: Icon(
+          Icons.how_to_vote_outlined,
+          size: size / 28 * 16,
+          color: baroBlue,
+        ),
       ),
     );
   }
 }
 
-/// A text centred on the height of the line.
+/// A text centred on the height of the line of the bar.
 class _Label extends StatelessWidget {
-  const _Label({required this.left, required this.width, required this.child});
+  const _Label({
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.height,
+    required this.child,
+  });
 
   final double left;
+  final double top;
   final double width;
+  final double height;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     return Positioned(
       left: left,
-      top: 0,
-      bottom: 0,
+      top: top,
       width: width,
+      height: height,
       child: Align(alignment: Alignment.centerLeft, child: child),
     );
   }

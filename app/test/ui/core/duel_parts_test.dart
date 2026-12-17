@@ -25,14 +25,16 @@ void main() {
       themed(
         Scaffold(
           body: Center(
-            child: SizedBox(
-              width: 200,
-              height: duelBlockHeight,
-              child: DuelBlock(
-                candidate: person ?? alix,
-                look: look ?? plain,
-                share: 600,
-                won: won,
+            child: Builder(
+              builder: (context) => SizedBox(
+                width: 200,
+                height: duelBlockHeight(context),
+                child: DuelBlock(
+                  candidate: person ?? alix,
+                  look: look ?? plain,
+                  share: 600,
+                  won: won,
+                ),
               ),
             ),
           ),
@@ -139,5 +141,79 @@ void main() {
 
     await show(tester, won: 1, person: camille);
     expect(find.text('Élue'), findsOneWidget);
+  });
+
+  group('with a large text', () {
+    double heightOf(WidgetTester tester) {
+      return duelBlockHeight(tester.element(find.byType(DuelBlock)));
+    }
+
+    /// How much of the photo the badge hides, from 0 to 1.
+    double hidden(WidgetTester tester) {
+      final photo = tester.getRect(find.byType(Portrait));
+      final badge = tester.getRect(find.byType(TitlePill));
+      return (photo.bottom - badge.top) / photo.height;
+    }
+
+    testWidgets('the rectangle keeps its height at the usual size', (
+      tester,
+    ) async {
+      await show(tester, won: 1);
+
+      expect(heightOf(tester), 204);
+    });
+
+    testWidgets('the rectangle grows, and the share stays inside', (
+      tester,
+    ) async {
+      await show(tester, won: 1);
+      final usual = hidden(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(const SizedBox());
+      await show(tester, won: 1);
+
+      expect(tester.takeException(), isNull);
+      expect(heightOf(tester), greaterThan(204));
+      expect(
+        tester.getRect(find.text(percentText(600))).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(DuelBlock)).bottom),
+      );
+      expect(tester.getSize(find.byType(Portrait)).width, 2 * 72 - 6);
+      expect(hidden(tester), lessThanOrEqualTo(usual));
+    });
+
+    testWidgets('a narrow rectangle shrinks the photo with its badge', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        themed(
+          Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => SizedBox(
+                  width: 100,
+                  height: duelBlockHeight(context),
+                  child: DuelBlock(
+                    candidate: alix,
+                    look: plain,
+                    share: 600,
+                    won: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getRect(find.byType(Portrait)).width,
+        lessThanOrEqualTo(100 - 2 * 12),
+      );
+      expect(hidden(tester), lessThan(0.25));
+    });
   });
 }

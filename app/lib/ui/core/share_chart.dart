@@ -6,10 +6,22 @@ import 'package:votidien/domain/models/candidate.dart';
 import 'package:votidien/domain/use_cases/share_series.dart';
 import 'package:votidien/ui/core/candidate_looks.dart';
 import 'package:votidien/ui/core/french_format.dart';
+import 'package:votidien/ui/core/text_scaling.dart';
 import 'package:votidien/ui/core/theme.dart';
 
 const _gridStepTenths = 100;
 const _bottomLabels = 4;
+
+/// The sizes at the usual text size: the whole chart, and the room of the
+/// labels on the left and at the bottom.
+const _height = 220.0;
+const _leftRoom = 44.0;
+const _bottomRoom = 26.0;
+
+/// The space above a label, and the least space between two dates.
+const _labelGap = 8.0;
+
+TextStyle _labelStyle() => bodyStyle(13, color: baroMuted);
 
 /// One line, as the chart and its legend draw it.
 class ChartLine {
@@ -75,86 +87,122 @@ class ShareChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final step = max(1, (labels.length / _bottomLabels).ceil());
     return Semantics(
       label: description,
       child: ExcludeSemantics(
-        child: SizedBox(
-          height: 220,
-          child: LineChart(
-            LineChartData(
-              minY: 0,
-              maxY: _top,
-              borderData: FlBorderData(show: false),
-              gridData: FlGridData(
-                drawVerticalLine: false,
-                horizontalInterval: _gridStepTenths.toDouble(),
-                getDrawingHorizontalLine: (value) =>
-                    const FlLine(color: baroLine, strokeWidth: 1),
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              _chart(context, constraints.maxWidth),
+        ),
+      ),
+    );
+  }
+
+  /// The room of the labels grows as much as they do, and the chart with it,
+  /// so that the curves keep their height. Dates that no longer fit four
+  /// across are fewer.
+  Widget _chart(BuildContext context, double width) {
+    Size measured(String text, {TextScaler? scaler}) {
+      return textSize(context, text, _labelStyle(), textScaler: scaler);
+    }
+
+    const percent = '00\u00A0%';
+    final day = labels.firstOrNull ?? '';
+    final date = measured(day);
+    final leftRoom =
+        _leftRoom +
+        measured(percent).width -
+        measured(percent, scaler: TextScaler.noScaling).width;
+    final bottomRoom = max(_bottomRoom, date.height + _labelGap);
+    // The first date stays inside the chart, half a date to the right of its
+    // point: the next one must leave room for it.
+    final perDay = (width - leftRoom) / max(labels.length - 1, 1);
+    final step = max(
+      (labels.length / _bottomLabels).ceil(),
+      ((1.5 * date.width + _labelGap) / perDay).ceil(),
+    );
+    return SizedBox(
+      height: _height - _bottomRoom + bottomRoom,
+      child: LineChart(
+        LineChartData(
+          minY: 0,
+          maxY: _top,
+          borderData: FlBorderData(show: false),
+          gridData: FlGridData(
+            drawVerticalLine: false,
+            horizontalInterval: _gridStepTenths.toDouble(),
+            getDrawingHorizontalLine: (value) =>
+                const FlLine(color: baroLine, strokeWidth: 1),
+          ),
+          titlesData: FlTitlesData(
+            topTitles: const AxisTitles(),
+            rightTitles: const AxisTitles(),
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: leftRoom,
+                interval: _gridStepTenths.toDouble(),
+                maxIncluded: false,
+                getTitlesWidget: (value, meta) =>
+                    _AxisLabel('${value ~/ 10}\u00A0%'),
               ),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(),
-                rightTitles: const AxisTitles(),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 44,
-                    interval: _gridStepTenths.toDouble(),
-                    maxIncluded: false,
-                    getTitlesWidget: (value, meta) =>
-                        _AxisLabel('${value ~/ 10}\u00A0%'),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: bottomRoom,
+                interval: step.toDouble(),
+                maxIncluded: false,
+                // The dates at the ends stay inside the chart.
+                getTitlesWidget: (value, meta) => SideTitleWidget(
+                  meta: meta,
+                  space: 0,
+                  fitInside: SideTitleFitInsideData.fromTitleMeta(
+                    meta,
+                    distanceFromEdge: 0,
                   ),
-                ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 26,
-                    interval: step.toDouble(),
-                    maxIncluded: false,
-                    getTitlesWidget: (value, meta) =>
-                        _AxisLabel(labels[value.toInt()]),
-                  ),
+                  child: _AxisLabel(labels[value.toInt()]),
                 ),
               ),
-              lineTouchData: LineTouchData(
-                touchTooltipData: LineTouchTooltipData(
-                  getTooltipColor: (spot) => baroBlue,
-                  fitInsideHorizontally: true,
-                  fitInsideVertically: true,
-                  getTooltipItems: (spots) => [
-                    for (final spot in spots)
-                      LineTooltipItem(
-                        '${lines[spot.barIndex].label} '
-                        '${percentText(spot.y.toInt())}',
-                        bodyStyle(
-                          13,
-                          weight: FontWeight.w600,
-                          color: baroWhite,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              lineBarsData: [
-                for (final line in lines)
-                  LineChartBarData(
-                    color: line.color,
-                    isStrokeCapRound: true,
-                    isStrokeJoinRound: true,
-                    dashArray: line.dash,
-                    // A single point has no line to draw.
-                    dotData: FlDotData(show: labels.length == 1),
-                    spots: [
-                      for (final (index, share) in line.shares.indexed)
-                        if (share == null)
-                          FlSpot.nullSpot
-                        else
-                          FlSpot(index.toDouble(), share.toDouble()),
-                    ],
+            ),
+          ),
+          lineTouchData: LineTouchData(
+            touchTooltipData: LineTouchTooltipData(
+              getTooltipColor: (spot) => baroBlue,
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
+              getTooltipItems: (spots) => [
+                for (final spot in spots)
+                  LineTooltipItem(
+                    '${lines[spot.barIndex].label} '
+                    '${percentText(spot.y.toInt())}',
+                    bodyStyle(
+                      13,
+                      weight: FontWeight.w600,
+                      color: baroWhite,
+                    ),
                   ),
               ],
             ),
           ),
+          lineBarsData: [
+            for (final line in lines)
+              LineChartBarData(
+                color: line.color,
+                isStrokeCapRound: true,
+                isStrokeJoinRound: true,
+                dashArray: line.dash,
+                // A single point has no line to draw.
+                dotData: FlDotData(show: labels.length == 1),
+                spots: [
+                  for (final (index, share) in line.shares.indexed)
+                    if (share == null)
+                      FlSpot.nullSpot
+                    else
+                      FlSpot(index.toDouble(), share.toDouble()),
+                ],
+              ),
+          ],
         ),
       ),
     );
@@ -169,8 +217,8 @@ class _AxisLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Text(text, style: bodyStyle(13, color: baroMuted)),
+      padding: const EdgeInsets.only(top: _labelGap),
+      child: Text(text, style: _labelStyle()),
     );
   }
 }

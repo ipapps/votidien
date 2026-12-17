@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:votidien/ui/core/tab_shell.dart';
 import 'package:votidien/ui/core/theme.dart';
 
+import '../../helpers/fonts.dart';
 import '../../helpers/still_animations.dart';
 
 const _labels = ['Direct', 'Candidats', 'Tendances', 'À propos'];
@@ -194,5 +195,95 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('fiche /candidats'), findsOneWidget);
+  });
+
+  group('the size of the labels', () {
+    setUpAll(loadRealFonts);
+
+    List<TextScaler?> scalers(WidgetTester tester) {
+      return [
+        for (final label in _labels)
+          tester.widget<Text>(find.text(label)).textScaler,
+      ];
+    }
+
+    testWidgets('is the usual one at the usual text size', (tester) async {
+      tester.view
+        ..physicalSize = const Size(1000, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_shell());
+      await tester.pumpAndSettle();
+
+      expect(scalers(tester), everyElement(TextScaler.noScaling));
+    });
+
+    testWidgets('grows as far as the room allows, one for all four', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(400, 800)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(_shell());
+      await tester.pumpAndSettle();
+
+      final all = scalers(tester);
+      expect(all.toSet(), hasLength(1));
+      expect(all.first!.scale(15), lessThan(2 * 15));
+      // The widest takes its tab of 100, less 6 on each side.
+      final widest = [
+        for (final label in _labels) tester.getSize(find.text(label)).width,
+      ].reduce((a, b) => a > b ? a : b);
+      expect(widest, lessThanOrEqualTo(88.5));
+      final boxes = [
+        for (final label in _labels) tester.getRect(find.text(label)),
+      ];
+      for (final (left, right) in [
+        (boxes[0], boxes[1]),
+        (boxes[1], boxes[2]),
+        (boxes[2], boxes[3]),
+      ]) {
+        expect(right.left - left.right, greaterThanOrEqualTo(12));
+      }
+    });
+
+    testWidgets('leaves its margins to the widest label, in bold', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(400, 800)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(_shell());
+      await tester.pumpAndSettle();
+
+      // A label in bold is the widest it gets: chosen, each still takes its
+      // tab of 100, less 6 on each side.
+      for (final label in _labels) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.text(label)).width, lessThanOrEqualTo(88.5));
+      }
+    });
+
+    testWidgets('follows the text the phone asks when it fits', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(2000, 800)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(_shell());
+      await tester.pumpAndSettle();
+
+      expect(scalers(tester), everyElement(const TextScaler.linear(1.2)));
+    });
   });
 }

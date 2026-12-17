@@ -8,6 +8,7 @@ import 'package:votidien/ui/core/french_format.dart';
 import 'package:votidien/ui/core/race_row.dart';
 import 'package:votidien/ui/core/race_timeline.dart';
 import 'package:votidien/ui/core/race_zone.dart';
+import 'package:votidien/ui/core/text_scaling.dart';
 
 /// The overtakes happen in the first half of each evening, then the bars hold
 /// their places: two names overlap only for a moment.
@@ -64,15 +65,20 @@ class BarRace extends StatelessWidget {
   Widget build(BuildContext context) {
     final race = _Race(frames, candidates);
     if (frames.isEmpty || race.ids.isEmpty) return const SizedBox.shrink();
-    return RaceTimeline(
-      days: [
-        for (final frame in frames)
-          TimelineDay(day: frame.day, voters: frame.voters),
-      ],
-      builder: (context, at) => Semantics(
-        label: race.summary(at.nearest),
-        child: ExcludeSemantics(child: race.draw(at)),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final sizes = race.sizesFor(context, constraints.maxWidth);
+        return RaceTimeline(
+          days: [
+            for (final frame in frames)
+              TimelineDay(day: frame.day, voters: frame.voters),
+          ],
+          builder: (context, at) => Semantics(
+            label: race.summary(at.nearest),
+            child: ExcludeSemantics(child: race.draw(at, sizes)),
+          ),
+        );
+      },
     );
   }
 }
@@ -135,7 +141,54 @@ class _Race {
     return id == _blankId ? 'Vote blanc' : candidates[id]?.name ?? id;
   }
 
-  Widget draw(TimelineAt at) {
+  /// The sizes of the race at the text size of the phone. When a name would
+  /// be cut on the line of its bar, every name goes over its bar, so that the
+  /// lines keep one height all along. The usual text judges each evening at
+  /// rest, so that a name cut only on the way between two evenings leaves
+  /// the lines as they are; a larger one, every length the replay goes
+  /// through.
+  RaceSizes sizesFor(BuildContext context, double width) {
+    final sizes = RaceSizes.of(context, width: width);
+    final usual = MediaQuery.textScalerOf(context).scale(1) <= 1;
+    List<({double fill, double share})> evenings(String id) => [
+      for (final frame in frames)
+        if (ids.map((other) => value(frame, other)).fold(0, max)
+            case final highest when highest > 0)
+          (
+            fill: value(frame, id) / highest,
+            share: textSize(
+              context,
+              percentText(value(frame, id)),
+              raceValueStyle(),
+            ).width,
+          ),
+    ];
+    bool fits(String id, List<({double fill, double share})> judged) {
+      final fills = [for (final evening in judged) evening.fill];
+      return nameFitsLine(
+        nameWidth: textSize(context, name(id), raceNameStyle()).width,
+        shareWidth: judged.map((evening) => evening.share).reduce(max),
+        width: width,
+        shortest: fills.reduce(min),
+        longest: fills.reduce(max),
+        sizes: sizes,
+      );
+    }
+
+    final cut = ids.any((id) {
+      final all = evenings(id);
+      if (all.isEmpty) return false;
+      final judged = usual
+          ? [
+              for (final evening in all) [evening],
+            ]
+          : [all];
+      return judged.any((part) => !fits(id, part));
+    });
+    return cut ? sizes.withNamesAbove() : sizes;
+  }
+
+  Widget draw(TimelineAt at, RaceSizes sizes) {
     final eased = _overtake.transform(at.progress);
     double share(String id) => _lerp(
       value(frames[at.from], id).toDouble(),
@@ -151,7 +204,7 @@ class _Race {
     final zone = candidateCount > raceQualified;
     final zoneRows = zone ? _lerp(zones[at.from], zones[at.to], eased) : null;
     return SizedBox(
-      height: raceHeight(ids.length, zone: zone),
+      height: raceHeight(ids.length, zone: zone, sizes: sizes),
       child: Stack(
         children: [
           if (zoneRows != null)
@@ -159,21 +212,22 @@ class _Race {
               top: 0,
               left: 0,
               right: 0,
-              height: raceZoneCaption + raceRowHeight * zoneRows + raceZoneGap,
-              child: QualificationZone(rows: zoneRows),
+              height: sizes.caption + sizes.row * zoneRows + raceZoneGap,
+              child: QualificationZone(rows: zoneRows, sizes: sizes),
             ),
           for (final id in ids)
             Positioned(
-              top: raceTop(place(id), zoneRows: zoneRows),
+              top: raceTop(place(id), zoneRows: zoneRows, sizes: sizes),
               left: 0,
               right: 0,
-              height: raceRowHeight,
+              height: sizes.row,
               child: RaceRow(
                 name: name(id),
                 candidate: candidates[id],
                 look: id == _blankId ? blankLook : looks[id] ?? lookAt(0),
                 share: share(id),
                 fill: highest == 0 ? 0 : share(id) / highest,
+                sizes: sizes,
               ),
             ),
         ],

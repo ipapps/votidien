@@ -1,14 +1,19 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:votidien/domain/models/candidate.dart';
 import 'package:votidien/domain/models/trends.dart';
 import 'package:votidien/ui/core/french_format.dart';
 import 'package:votidien/ui/core/portrait.dart';
 import 'package:votidien/ui/core/states.dart';
+import 'package:votidien/ui/core/text_scaling.dart';
 import 'package:votidien/ui/core/theme.dart';
 import 'package:votidien/ui/features/trends/views/trend_rows.dart';
 
 /// How many portraits the leaders show before the names alone tell the rest.
 const _maxPortraits = 3;
+const _portrait = 64.0;
+const _portraitGap = 8.0;
 
 /// The head of the tab: whoever won the most evenings, all of them when tied.
 class LeaderPanel extends StatelessWidget {
@@ -40,17 +45,28 @@ class LeaderPanel extends StatelessWidget {
           const TrendNote('Pas encore de soirée close.')
         else ...[
           const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final leader in leaders.take(_maxPortraits))
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Portrait(candidate: leader, size: 64),
-                ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final shown = leaders.take(_maxPortraits).toList();
+              // The portraits grow with the text, as long as they share one
+              // line.
+              final size = min(
+                _portrait * photoGrowth(context),
+                constraints.maxWidth / shown.length - _portraitGap,
+              );
+              return Row(
+                children: [
+                  for (final leader in shown)
+                    Padding(
+                      padding: const EdgeInsets.only(right: _portraitGap),
+                      child: Portrait(candidate: leader, size: size),
+                    ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 12),
-          Text(
+          WholeWordsText(
             namesText([for (final leader in leaders) leader.name]),
             style: displayStyle(36, color: baroBlue),
           ),

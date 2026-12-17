@@ -138,8 +138,9 @@ class DuelRace extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
+        final height = duelBlockHeight(context);
         return SizedBox(
-          height: duelBlockHeight,
+          height: height,
           child: Stack(
             children: [
               for (final id in ordered)
@@ -151,7 +152,7 @@ class DuelRace extends StatelessWidget {
                     to[id],
                     at.progress,
                     eased,
-                    width,
+                    Size(width, height),
                   ),
             ],
           ),
@@ -167,8 +168,9 @@ class DuelRace extends StatelessWidget {
     _Spot? to,
     double progress,
     double eased,
-    double width,
+    Size size,
   ) {
+    final width = size.width;
     final (spot, presence) = switch ((from, to)) {
       (final a?, final b?) => (a.toward(b, eased), 1.0),
       (final a?, null) => (a, 1 - progress),
@@ -184,7 +186,7 @@ class DuelRace extends StatelessWidget {
         top: 0,
         left: left,
         width: (right - left).clamp(0.0, width),
-        height: duelBlockHeight,
+        height: size.height,
         child: Opacity(
           opacity: presence,
           child: DuelBlock(

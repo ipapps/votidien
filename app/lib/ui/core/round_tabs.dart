@@ -43,21 +43,35 @@ class _RoundTabsState extends State<RoundTabs> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          spacing: 8,
-          children: [
-            for (final round in const [1, 2])
-              BaroChip(
-                label: roundText(round),
-                selected: round == _round,
-                onTap: () => setState(() => _round = round),
+        LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            // A line too wide for a large text scrolls, and runs to the edge
+            // of the screen as it does.
+            clipBehavior: Clip.none,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: constraints.maxWidth),
+              child: IntrinsicWidth(
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    for (final round in const [1, 2])
+                      BaroChip(
+                        label: roundText(round),
+                        selected: round == _round,
+                        onTap: () => setState(() => _round = round),
+                      ),
+                    if (widget.trailing ??
+                            (_round == 1 ? widget.firstTrailing : null)
+                        case final trailing?) ...[
+                      const Spacer(),
+                      trailing,
+                    ],
+                  ],
+                ),
               ),
-            if (widget.trailing ?? (_round == 1 ? widget.firstTrailing : null)
-                case final trailing?) ...[
-              const Spacer(),
-              trailing,
-            ],
-          ],
+            ),
+          ),
         ),
         const SizedBox(height: 16),
         if (_round == 1) widget.first else widget.second,

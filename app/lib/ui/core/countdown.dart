@@ -44,7 +44,11 @@ class _CountdownState extends State<Countdown> {
   @override
   Widget build(BuildContext context) {
     final text = countdownText(widget.deadline.difference(widget.now()));
-    final digit = (widget.style.fontSize ?? 14) * _digitWidth;
+    // The box of a digit grows with the text, or the digits run into each
+    // other.
+    final digit =
+        MediaQuery.textScalerOf(context).scale(widget.style.fontSize ?? 14) *
+        _digitWidth;
     return Semantics(
       label: text,
       child: ExcludeSemantics(

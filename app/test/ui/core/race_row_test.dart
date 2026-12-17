@@ -6,6 +6,7 @@ import 'package:votidien/ui/core/candidate_looks.dart';
 import 'package:votidien/ui/core/french_format.dart';
 import 'package:votidien/ui/core/portrait.dart';
 import 'package:votidien/ui/core/race_row.dart';
+import 'package:votidien/ui/core/race_zone.dart';
 import 'package:votidien/ui/core/theme.dart';
 
 import '../../helpers/fixtures.dart';
@@ -24,18 +25,20 @@ void main() {
     required double fill,
     Candidate? person,
     String? label,
+    RaceSizes sizes = const RaceSizes(),
   }) {
     final row = Align(
       alignment: Alignment.topLeft,
       child: SizedBox(
         width: width,
-        height: raceRowHeight,
+        height: sizes.row,
         child: RaceRow(
           name: label ?? alix.name,
           candidate: person,
           look: look,
           share: 500,
           fill: fill,
+          sizes: sizes,
         ),
       ),
     );
@@ -233,5 +236,99 @@ void main() {
 
     expect(created, isNotEmpty);
     expect(created.difference(disposed), isEmpty);
+  });
+
+  group('with every name over its bar', () {
+    const above = RaceSizes(
+      barLine: 50,
+      value: 90,
+      nameLine: 20,
+      namesAbove: true,
+    );
+
+    testWidgets('the name has a line of its own, whole, over the bar', (
+      tester,
+    ) async {
+      for (final fill in [0.1, 0.5, 1.0]) {
+        await show(
+          tester,
+          width: 400,
+          look: plain,
+          fill: fill,
+          person: alix,
+          sizes: above,
+        );
+
+        expect(name, findsOneWidget);
+        expect(
+          tester.getBottomLeft(name).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byType(LookBar)).dy),
+        );
+        expect(left(tester, name), 0);
+      }
+    });
+
+    testWidgets('the bar, the photo and the share grow with their line', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        width: 400,
+        look: plain,
+        fill: 0.5,
+        person: alix,
+        sizes: above,
+      );
+
+      expect(tester.getSize(find.byType(LookBar)).height, 44);
+      expect(tester.getSize(find.byType(Portrait)).width, 44);
+      final line = tester.getTopLeft(find.byType(RaceRow)).dy + 20;
+      expect(
+        tester.getCenter(find.text(percentText(500))).dy,
+        closeTo(line + 25, 1),
+      );
+    });
+
+    testWidgets('a name wider than the line shrinks rather than breaks', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        width: 100,
+        look: plain,
+        fill: 0.5,
+        label: 'Jean-Baptiste de La Rochefoucauld',
+        sizes: above,
+      );
+
+      final drawn = tester.getRect(
+        find.text('Jean-Baptiste de La Rochefoucauld'),
+      );
+      expect(drawn.width, lessThanOrEqualTo(100));
+      expect(drawn.height, lessThanOrEqualTo(20));
+    });
+
+    testWidgets('the ballot box of the blank vote grows like a photo', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        width: 400,
+        look: blankLook,
+        fill: 0.5,
+        label: 'Vote blanc',
+        sizes: above,
+      );
+
+      final box = find.ancestor(
+        of: find.byIcon(Icons.how_to_vote_outlined),
+        matching: find.byType(SizedBox),
+      );
+      expect(tester.getSize(box.first).width, 44);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.how_to_vote_outlined)).size,
+        closeTo(44 / 28 * 16, 1e-9),
+      );
+    });
   });
 }

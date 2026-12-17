@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:votidien/domain/models/today.dart';
 import 'package:votidien/ui/core/day_strip.dart';
+import 'package:votidien/ui/core/text_scaling.dart';
+import 'package:votidien/ui/core/theme.dart';
 import 'package:votidien/ui/features/home/bloc/home_bloc.dart';
 import 'package:votidien/ui/features/home/views/live_panel.dart';
 import 'package:votidien/ui/features/home/views/open_vote.dart';
@@ -113,6 +115,62 @@ void main() {
       expect(find.text('Voter au 1er tour'), findsOneWidget);
       expect(find.text('Vote fermé'), findsNothing);
       expect(find.text('Calcul en cours…'), findsNothing);
+    });
+
+    testWidgets('a date that no longer fits goes under the title', (
+      tester,
+    ) async {
+      double dateTop() => tester.getTopLeft(find.text('mardi 12 janvier')).dy;
+      double titleBottom() => tester.getBottomLeft(find.text("Aujourd'hui")).dy;
+      // The square letters of the tests are wide: a smaller text holds both
+      // side by side at first.
+      tester.platformDispatcher.textScaleFactorTestValue = 0.7;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpPanel(tester, loaded(today(open: openRound())));
+      expect(dateTop(), lessThan(titleBottom()));
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpWidget(const SizedBox());
+      await pumpPanel(tester, loaded(today(open: openRound())));
+      expect(dateTop(), greaterThanOrEqualTo(titleBottom()));
+    });
+
+    testWidgets('a date with just the room stays beside the title', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      // The square letters of the tests are wide: a smaller text puts the
+      // limit under the widest the home gets.
+      tester.platformDispatcher.textScaleFactorTestValue = 0.7;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      Future<bool> besideAt(double width) async {
+        tester.view
+          ..physicalSize = Size(width, 1000)
+          ..devicePixelRatio = 1;
+        await pumpPanel(tester, loaded(today(open: openRound())));
+        return tester.getTopLeft(find.text('mardi 12 janvier')).dy <
+            tester.getBottomLeft(find.text("Aujourd'hui")).dy;
+      }
+
+      // The header has the width of the panel, less its margins.
+      await besideAt(400);
+      final header = tester.renderObject<RenderBox>(
+        find
+            .ancestor(
+              of: find.text("Aujourd'hui"),
+              matching: find.byType(LayoutBuilder),
+            )
+            .first,
+      );
+      final margins = 400 - header.constraints.maxWidth;
+      final context = tester.element(find.text("Aujourd'hui"));
+      final needed =
+          textSize(context, "Aujourd'hui", displayStyle(36)).width +
+          8 +
+          textSize(context, 'mardi 12 janvier', bodyStyle(15)).width;
+
+      expect(await besideAt(needed + margins), isTrue);
+      expect(await besideAt(needed + margins - 1), isFalse);
     });
 
     testWidgets('the strip follows the rounds of the day', (tester) async {

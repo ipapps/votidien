@@ -382,7 +382,9 @@ void main() {
       expect(find.byType(QualificationZone), findsOneWidget);
       expect(find.text('Qualifiés pour le 2nd tour'), findsOneWidget);
       final line =
-          tester.getTopLeft(find.byType(QualificationZone)).dy + raceZoneHeight;
+          tester.getTopLeft(find.byType(QualificationZone)).dy +
+          raceZoneCaption +
+          2 * raceRowHeight;
       expect(tester.getCenter(find.text('Basile Renard')).dy, lessThan(line));
       expect(
         tester.getCenter(find.text('Camille Aubert')).dy,
@@ -414,7 +416,7 @@ void main() {
       expect(raceHeight(3, zone: false), 3 * raceRowHeight);
       expect(
         raceHeight(3, zone: true),
-        raceZoneHeight + raceZoneGap + raceRowHeight,
+        raceZoneCaption + 3 * raceRowHeight + raceZoneGap,
       );
     });
 

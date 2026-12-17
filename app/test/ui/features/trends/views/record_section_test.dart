@@ -129,6 +129,43 @@ void main() {
       expect(find.text('Les plus élus'), findsOneWidget);
     });
 
+    group('with a large text', () {
+      Future<void> pumpAt(WidgetTester tester, List<Tally> wins) {
+        tester.view
+          ..physicalSize = const Size(375, 2000)
+          ..devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        return pumpLeaders(tester, wins);
+      }
+
+      List<double> sizes(WidgetTester tester) => [
+        for (final portrait in tester.widgetList<Portrait>(
+          find.byType(Portrait),
+        ))
+          portrait.size,
+      ];
+
+      testWidgets('the portrait grows as much as the text', (tester) async {
+        await pumpAt(tester, const [Tally(candidateId: 'alix', count: 2)]);
+
+        expect(sizes(tester), [128]);
+      });
+
+      testWidgets('three tied portraits share one line', (tester) async {
+        await pumpAt(tester, const [
+          Tally(candidateId: 'alix', count: 1),
+          Tally(candidateId: 'basile', count: 1),
+          Tally(candidateId: 'camille', count: 1),
+        ]);
+
+        expect(tester.takeException(), isNull);
+        // 375 shared by three, each with its gap of 8.
+        expect(sizes(tester), everyElement(375 / 3 - 8));
+      });
+    });
+
     testWidgets('tied women lead as « les plus élues »', (tester) async {
       await pumpLeaders(tester, const [
         Tally(candidateId: 'camille', count: 1),
