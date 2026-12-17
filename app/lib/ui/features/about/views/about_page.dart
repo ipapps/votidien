@@ -25,7 +25,7 @@ final Uri privacyPolicyUrl = Uri.parse(
 
 /// The name of the version, as `pubspec.yaml` gives it. A test keeps the two
 /// equal, so a version bumped in one place alone stops the check.
-const appVersion = '1.0.0';
+const appVersion = '1.0.1';
 
 /// The settings of the voter, then the link to the privacy policy.
 class AboutPage extends StatelessWidget {

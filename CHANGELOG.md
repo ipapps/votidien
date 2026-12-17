@@ -4,6 +4,29 @@ Les versions de Votidien envoyées sur l'App Store et Google Play. Le numéro de
 
 Le code est public depuis la 0.3.0 : chaque version a désormais son tag, `v0.3.0` et les suivants. La 0.1.0 et la 0.2.0 sont antérieures et n'en ont pas.
 
+## [1.0.1] (12), le 17 décembre 2026
+
+### Modifié
+
+- **Les grands caractères, écran par écran.** Jusqu'au plus grand texte du téléphone, chaque écran garde tout lisible :
+  - le compte à rebours et « Aujourd'hui », dont la date passe dessous quand la place manque ;
+  - les cartes du duel, qui s'allongent, avec une photo et un « Élu » qui grandissent ;
+  - la course du 1er tour, dont les noms passent tous au-dessus des barres quand l'un d'eux serait coupé ;
+  - les puces « 1er tour / 2nd tour », qui défilent de côté, et les quatre onglets, à une seule taille ;
+  - la courbe d'un candidat, qui fait de la place à ses chiffres et garde trois dates quand quatre ne tiennent plus ;
+  - les lignes de Tendances et de la fiche, qui passent sur deux niveaux, photos et chiffre en haut, texte dessous.
+
+  À la taille normale, rien ne change.
+- **Le vote au duel ne touche plus la reconduction.** Une reconduction en cours continue telle quelle, avec le candidat du 1er tour. Se connecter au bulletin du duel ne l'arrête plus.
+
+### Corrigé
+
+- Un tour clos sans aucun vote n'est plus annoncé comme la dernière clôture : les téléphones ne relisent plus l'historique toute la soirée en attendant des résultats qui ne viennent pas. Côté serveur, en ligne depuis le 17 décembre 2026.
+
+### Qualité
+
+- Les tests de tailles d'écran rendent aussi la course et le duel de la veille, la fiche d'un candidat et Tendances. Un mot coupé en deux et deux textes l'un sur l'autre les font échouer. L'app a 1 508 tests.
+
 ## [1.0.0] (11), le 17 décembre 2026
 
 ### Ajouté
