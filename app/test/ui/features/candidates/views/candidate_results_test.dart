@@ -134,7 +134,7 @@ void main() {
     expect(
       chart.description,
       'De 18,0\u00A0% le dimanche 10 janvier à 21,5\u00A0% le lundi '
-      '11 janvier, au plus haut 21,5\u00A0%, au plus bas 18,0\u00A0%.',
+      '11 janvier',
     );
   });
 
@@ -142,25 +142,25 @@ void main() {
     test('one evening is said alone', () {
       expect(
         curveText(['2027-01-11'], [215]),
-        '21,5\u00A0% le lundi 11 janvier.',
+        '21,5\u00A0% le lundi 11 janvier',
       );
     });
 
-    test('several evenings give the ends, the highest and the lowest', () {
+    test('several evenings give the first and the last', () {
       expect(
         curveText(
           ['2027-01-10', '2027-01-11', '2027-01-12', '2027-01-13'],
           [200, 250, 120, 150],
         ),
         'De 20,0\u00A0% le dimanche 10 janvier à 15,0\u00A0% le mercredi '
-        '13 janvier, au plus haut 25,0\u00A0%, au plus bas 12,0\u00A0%.',
+        '13 janvier',
       );
     });
 
     test('a share with no evening is left out', () {
       expect(
         curveText(['2027-01-11'], [215, 300]),
-        '21,5\u00A0% le lundi 11 janvier.',
+        '21,5\u00A0% le lundi 11 janvier',
       );
     });
 
