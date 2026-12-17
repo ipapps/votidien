@@ -31,13 +31,15 @@ class Reminder extends Equatable {
   final ReminderKind kind;
 
   /// The first reminder of the last day this phone knows of: past that
-  /// evening, nothing rings until the app is opened again.
+  /// evening, nothing rings until the app is opened again. The phone knows
+  /// seven days, so that day comes six days after the app was last opened.
   final bool last;
 
   String get title => kind.title;
 
   String get body => last
-      ? "Vos rappels s'arrêtent ce soir. Ouvrez Votidien pour les garder."
+      ? "Vous n'avez pas ouvert Votidien depuis 6 jours. "
+            "Vos rappels s'arrêtent ce soir."
       : kind.body;
 
   @override

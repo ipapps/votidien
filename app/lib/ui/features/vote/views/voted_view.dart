@@ -29,9 +29,7 @@ class VotedView extends StatelessWidget {
   /// The duel extended a running renewal, which keeps its candidate.
   final bool extendsRenewal;
 
-  static const _renewed =
-      'Votre vote sera reconduit pendant 7 jours. '
-      'Chaque nouveau vote relance ces 7 jours.';
+  static const _renewed = 'Votre vote sera reconduit pendant 7 jours.';
   static const _extended =
       'Votre reconduction en cours est prolongée de 7 jours, '
       'avec le même candidat.';

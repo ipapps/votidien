@@ -83,10 +83,7 @@ void main() {
     await pumpVoted(tester, renewing: true);
 
     expect(
-      find.text(
-        'Votre vote sera reconduit pendant 7 jours. '
-        'Chaque nouveau vote relance ces 7 jours.',
-      ),
+      find.text('Votre vote sera reconduit pendant 7 jours.'),
       findsOneWidget,
     );
   });

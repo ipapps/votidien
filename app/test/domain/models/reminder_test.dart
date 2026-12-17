@@ -65,7 +65,8 @@ void main() {
     expect(last.title, 'Le vote est ouvert');
     expect(
       last.body,
-      "Vos rappels s'arrêtent ce soir. Ouvrez Votidien pour les garder.",
+      "Vous n'avez pas ouvert Votidien depuis 6 jours. "
+      "Vos rappels s'arrêtent ce soir.",
     );
   });
 }
