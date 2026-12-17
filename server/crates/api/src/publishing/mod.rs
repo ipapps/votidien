@@ -7,7 +7,7 @@ pub mod site;
 use crate::voting::duel_of;
 use data::{
     candidates::{CandidateListing, all_candidates, all_contenders},
-    closing::{closed_rounds, round_blanks, round_results},
+    closing::{ClosedRound, closed_rounds, round_blanks, round_results},
     settings::is_paused,
     shifts::{daily_flows, loyalty, round_transfers},
     votes::participation,
@@ -20,6 +20,7 @@ use domain::{
     calendar::{Calendar, Phase},
     round::Round,
     shift::flow_shares,
+    tally::{Blanks, Count},
 };
 use jiff::{SignedDuration, Timestamp, civil::Date};
 use site::{CANDIDATES, HISTORY, LIVE, PublicSite, SHIFTS, TODAY};
@@ -114,11 +115,9 @@ impl Publisher {
             let mut votes = Vec::new();
             let mut results = Vec::new();
             for closed in closed.iter().filter(|closed| closed.day == day) {
-                let counts = round_results(pool, day, closed.round).await?;
-                let blanks = round_blanks(pool, day, closed.round).await?;
-                if counts.is_empty() && blanks.total() == 0 {
+                let Some((counts, blanks)) = round_votes(pool, closed).await? else {
                     continue;
-                }
+                };
                 if closed.round == Round::First {
                     shifts_day = Some(day);
                 }
@@ -150,7 +149,26 @@ async fn today_document(
 ) -> Result<Today, sqlx::Error> {
     let duel = duel_of(pool, calendar, phase.day, Round::Second).await?;
     let closed = closed_rounds(pool).await?;
-    Ok(Today::new(phase, calendar, duel.as_ref(), closed.last()))
+    let mut last_published = None;
+    for round in closed.iter().rev() {
+        if round_votes(pool, round).await?.is_some() {
+            last_published = Some(round);
+            break;
+        }
+    }
+    Ok(Today::new(phase, calendar, duel.as_ref(), last_published))
+}
+
+/// The votes of a closed round, or nothing if it had none, blank or not. Such a
+/// round never reaches the results, so it is never named as the last closure
+/// either: the app would wait for its results all evening.
+async fn round_votes(
+    pool: &PgPool,
+    closed: &ClosedRound,
+) -> Result<Option<(Vec<Count>, Blanks)>, sqlx::Error> {
+    let counts = round_results(pool, closed.day, closed.round).await?;
+    let blanks = round_blanks(pool, closed.day, closed.round).await?;
+    Ok((!counts.is_empty() || blanks.total() > 0).then_some((counts, blanks)))
 }
 
 /// The shifts compare first rounds, so they stay on the latest one while only
@@ -444,6 +462,20 @@ mod tests {
         assert_eq!(history["days"].as_array().unwrap().len(), 1);
         assert_eq!(history["days"][0]["rounds"].as_array().unwrap().len(), 1);
         assert_eq!(history["days"][0]["winner"], Value::Null);
+        assert_eq!(
+            stage.json(TODAY).await["last_closure"],
+            json!({"day": "2027-01-12", "round": 1})
+        );
+    }
+
+    #[sqlx::test(migrator = "data::MIGRATOR")]
+    async fn no_closure_is_named_before_the_first_vote(pool: PgPool) {
+        two_candidates(&pool).await;
+        let mut stage = stage();
+
+        stage.close_and_publish(&pool, paris(1, 12, 20)).await;
+
+        assert_eq!(stage.json(TODAY).await["last_closure"], Value::Null);
     }
 
     #[sqlx::test(migrator = "data::MIGRATOR")]
@@ -592,6 +624,7 @@ mod tests {
             stage.json(DAY_FILE).await["rounds"][1],
             json!({"round": 2, "votes": {}, "blank": 1})
         );
+        assert_eq!(stage.json(TODAY).await["last_closure"]["round"], json!(2));
     }
 
     #[sqlx::test(migrator = "data::MIGRATOR")]
