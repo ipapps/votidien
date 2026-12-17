@@ -37,7 +37,6 @@ void main() {
     bool problem = false,
     bool withDeadline = true,
     bool renew = false,
-    bool renewalRunning = false,
   }) {
     return VoteBallot(
       day: '2027-01-12',
@@ -53,7 +52,6 @@ void main() {
       submitting: submitting,
       problem: problem,
       renew: renew,
-      renewalRunning: renewalRunning,
     );
   }
 
@@ -530,25 +528,13 @@ void main() {
       verify(() => bloc.add(const VoteRenewalChanged(renew: false))).called(1);
     });
 
-    for (final running in [true, false]) {
-      testWidgets('the duel says nothing of the renewal: $running', (
-        tester,
-      ) async {
-        await pumpView(
-          tester,
-          ballot(
-            round: 2,
-            pickedId: 'alix',
-            renew: true,
-            renewalRunning: running,
-          ),
-        );
+    testWidgets('the duel says nothing of the renewal', (tester) async {
+      await pumpView(tester, ballot(round: 2, pickedId: 'alix', renew: true));
 
-        expect(find.byType(RenewalChoice), findsNothing);
-        expect(find.textContaining('reconduction'), findsNothing);
-        expect(find.textContaining('reconduit'), findsNothing);
-      });
-    }
+      expect(find.byType(RenewalChoice), findsNothing);
+      expect(find.textContaining('reconduction'), findsNothing);
+      expect(find.textContaining('reconduit'), findsNothing);
+    });
 
     testWidgets('the button says when the vote is renewed', (tester) async {
       await pumpView(tester, ballot(pickedId: 'alix', renew: true));

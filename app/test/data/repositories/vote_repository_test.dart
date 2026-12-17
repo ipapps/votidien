@@ -302,7 +302,7 @@ void main() {
       ).thenAnswer((_) async {});
     }
 
-    Future<void> vote({required bool renew, int round = 1}) {
+    Future<void> vote({required bool? renew, int round = 1}) {
       return repository.vote(
         day: '2027-01-12',
         round: round,
@@ -346,19 +346,22 @@ void main() {
       verifyNever(() => store.write('renewal_refused', any()));
     });
 
-    for (final renew in [true, false]) {
-      test(
-        'the duel has no switch, so it leaves it as it was: $renew',
-        () async {
-          serverAccepts();
+    test('a ballot without the switch leaves it as it was', () async {
+      serverAccepts();
 
-          await vote(renew: renew, round: 2);
+      await vote(renew: null, round: 2);
 
-          verifyNever(() => store.write('renewal_refused', any()));
-          verifyNever(() => store.delete('renewal_refused'));
-        },
-      );
-    }
+      verify(
+        () => client.vote(
+          token: 'session',
+          round: 2,
+          candidateId: 'alix',
+          renew: null,
+        ),
+      ).called(1);
+      verifyNever(() => store.write('renewal_refused', any()));
+      verifyNever(() => store.delete('renewal_refused'));
+    });
 
     test('a refusal stays even if the answer of the server is lost', () async {
       voteAnswers(500);

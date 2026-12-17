@@ -57,7 +57,6 @@ final class VoteBallot extends VoteState {
     this.pickedId,
     this.blankPicked = false,
     this.renew = false,
-    this.renewalRunning = false,
     this.submitting = false,
     this.signInNeeded = false,
     this.problem = false,
@@ -80,12 +79,9 @@ final class VoteBallot extends VoteState {
   final bool blankPicked;
   final bool renew;
 
-  /// A renewal was already running when the ballot opened.
-  final bool renewalRunning;
-
-  /// What the vote asks of the renewal. The duel has no switch: it lets a
-  /// running renewal go on, which the server extends, and starts none.
-  bool get asksRenewal => round == 1 ? renew : renewalRunning;
+  /// The answer of the switch, sent with the vote. The duel has no switch, so
+  /// it sends none, and a running renewal goes on as it was.
+  bool? get renewAnswer => round == 1 ? renew : null;
 
   final bool submitting;
   final bool signInNeeded;
@@ -129,7 +125,6 @@ final class VoteBallot extends VoteState {
       pickedId: unpick ? null : pickedId ?? this.pickedId,
       blankPicked: blankPicked ?? this.blankPicked,
       renew: renew ?? this.renew,
-      renewalRunning: renewalRunning,
       submitting: submitting ?? this.submitting,
       signInNeeded: signInNeeded ?? this.signInNeeded,
       problem: problem ?? this.problem,
@@ -147,7 +142,6 @@ final class VoteBallot extends VoteState {
     pickedId,
     blankPicked,
     renew,
-    renewalRunning,
     submitting,
     signInNeeded,
     problem,

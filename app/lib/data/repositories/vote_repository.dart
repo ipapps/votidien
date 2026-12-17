@@ -16,13 +16,16 @@ abstract interface class BallotRepository {
   /// [WebVoteClosed] on the website alone.
   Future<MyDay?> getMyDay();
 
+  /// A null [renew] comes from a ballot without the switch, and leaves the
+  /// renewal as it was.
+  ///
   /// Throws [SessionRequired], [VoteRefused] or [VoteUnavailable], and
   /// [WebVoteClosed] on the website alone.
   Future<void> vote({
     required String day,
     required int round,
     required BallotChoice choice,
-    required bool renew,
+    required bool? renew,
   });
 
   /// The choice made here for this round today.
@@ -99,12 +102,10 @@ class VoteRepository implements BallotRepository {
     required String day,
     required int round,
     required BallotChoice choice,
-    required bool renew,
+    required bool? renew,
   }) async {
-    // Only the first round has the switch, so only its answer is kept.
-    final switched = round == 1;
     // Before the answer, which may get lost after the server took the vote.
-    if (switched && !renew) await _keepRefusal(refused: true);
+    if (renew == false) await _keepRefusal(refused: true);
     try {
       await _withSession(
         (token) => _apiClient.vote(
@@ -122,7 +123,7 @@ class VoteRepository implements BallotRepository {
       throw const VoteUnavailable();
     }
     await _keepChoice(day, round, choice);
-    if (switched && renew) await _keepRefusal(refused: false);
+    if (renew == true) await _keepRefusal(refused: false);
   }
 
   /// The vote is in: a phone that cannot keep the choice only loses it at the

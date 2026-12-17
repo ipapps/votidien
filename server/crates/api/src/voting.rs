@@ -22,7 +22,8 @@ pub enum Renewing {
     Start,
     /// The box is there and unticked: a running renewal stops.
     Stop,
-    /// The website has no such box, so a renewal of the app goes on untouched.
+    /// No box, on the website or at the duel of the app: a running renewal
+    /// goes on untouched.
     Untouched,
 }
 

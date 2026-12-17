@@ -1017,20 +1017,15 @@ void main() {
     );
 
     expect(ballot.renew, isFalse);
+    expect(ballot.renewAnswer, isFalse);
+    expect(ballot.copyWith(renew: true).renewAnswer, isTrue);
   });
 
   group('the duel says nothing of the renewal', () {
-    final renewing = MyDay(
-      votedRound1: true,
-      votedRound2: false,
-      renewing: true,
-      renewalEndsAt: DateTime.utc(2027, 1, 19, 19),
-    );
-
     VoteBallot duelBallot({
-      required bool renewalRunning,
       bool renew = true,
       bool submitting = false,
+      bool signInNeeded = false,
     }) {
       return VoteBallot(
         day: '2027-01-12',
@@ -1040,82 +1035,57 @@ void main() {
         candidates: [alix],
         pickedId: 'alix',
         renew: renew,
-        renewalRunning: renewalRunning,
         submitting: submitting,
+        signInNeeded: signInNeeded,
       );
     }
 
-    void voting({required bool renew}) {
+    final done = VoteDone(
+      closesAt: '20:00',
+      renewing: false,
+      offersReminders: true,
+      ballotName: alix.name,
+    );
+
+    setUp(() {
       when(
         () => voteRepository.vote(
           day: '2027-01-12',
           round: 2,
           choice: const CandidateChoice('alix'),
-          renew: renew,
+          renew: null,
         ),
       ).thenAnswer((_) async {});
+    });
+
+    for (final renew in [true, false]) {
+      blocTest<VoteBloc, VoteState>(
+        'the vote sends no answer, and the reminders stay: $renew',
+        build: build,
+        seed: () => duelBallot(renew: renew),
+        act: (bloc) => bloc.add(const VoteSubmitted()),
+        expect: () => [duelBallot(renew: renew, submitting: true), done],
+        verify: (_) {
+          verifyNever(reminderRepository.askForRenewalEnd);
+          verifyNever(() => reminderRepository.syncRenewal(null));
+        },
+      );
     }
 
     blocTest<VoteBloc, VoteState>(
-      'the duel knows a renewal runs',
-      setUp: () {
-        when(todayRepository.getToday).thenAnswer(
-          (_) async => today(open: openRound(round: 2), duel: duel),
-        );
-        when(voteRepository.getMyDay).thenAnswer((_) async => renewing);
-      },
+      'a vote after the sign-in sends no answer either',
       build: build,
-      act: (bloc) => bloc.add(const VoteStarted()),
-      verify: (bloc) {
-        expect((bloc.state as VoteBallot).renewalRunning, isTrue);
-      },
-    );
-
-    blocTest<VoteBloc, VoteState>(
-      'a running renewal goes on, and the vote says nothing of it',
-      setUp: () {
-        voting(renew: true);
-        when(voteRepository.getMyDay).thenAnswer((_) async => renewing);
-      },
-      build: build,
-      seed: () => duelBallot(renewalRunning: true, renew: false),
-      act: (bloc) => bloc.add(const VoteSubmitted()),
-      expect: () => [
-        duelBallot(renewalRunning: true, renew: false, submitting: true),
-        VoteDone(
-          closesAt: '20:00',
-          renewing: false,
-          offersReminders: true,
-          ballotName: alix.name,
+      seed: () => duelBallot(renew: false, signInNeeded: true),
+      act: (bloc) => bloc.add(const VoteSignInFinished(signedIn: true)),
+      expect: () => [duelBallot(renew: false, submitting: true), done],
+      verify: (_) => verify(
+        () => voteRepository.vote(
+          day: '2027-01-12',
+          round: 2,
+          choice: const CandidateChoice('alix'),
+          renew: null,
         ),
-      ],
-      verify: (_) {
-        verify(reminderRepository.askForRenewalEnd).called(1);
-        verify(
-          () => reminderRepository.syncRenewal(DateTime.utc(2027, 1, 19, 19)),
-        ).called(1);
-      },
-    );
-
-    blocTest<VoteBloc, VoteState>(
-      'without a renewal, the duel starts none',
-      setUp: () => voting(renew: false),
-      build: build,
-      seed: () => duelBallot(renewalRunning: false),
-      act: (bloc) => bloc.add(const VoteSubmitted()),
-      expect: () => [
-        duelBallot(renewalRunning: false, submitting: true),
-        VoteDone(
-          closesAt: '20:00',
-          renewing: false,
-          offersReminders: true,
-          ballotName: alix.name,
-        ),
-      ],
-      verify: (_) {
-        verifyNever(reminderRepository.askForRenewalEnd);
-        verify(() => reminderRepository.syncRenewal(null)).called(1);
-      },
+      ).called(1),
     );
   });
 }

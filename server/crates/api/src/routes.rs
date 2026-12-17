@@ -406,7 +406,8 @@ async fn refuse_closed_web(state: &AppState, channel: Channel) -> Result<(), Api
 }
 
 /// `{"round": 1, "candidateId": "a"}` or `{"round": 1, "blank": true}`, with an
-/// optional `renew`. An old app only knows the first form.
+/// optional `renew`: true or false where the ballot has the box, null where it
+/// has none. An old app only knows the first form.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct VoteBody {
@@ -416,7 +417,7 @@ struct VoteBody {
     #[serde(default)]
     blank: bool,
     #[serde(default)]
-    renew: bool,
+    renew: Option<bool>,
 }
 
 /// A body names a candidate or asks for a blank vote: both at once, or
@@ -430,12 +431,13 @@ fn choice_of(candidate_id: Option<String>, blank: bool) -> Option<Choice> {
 }
 
 /// The website cannot tell a voter that their renewal ends, so it has no box
-/// for it, and what it might send about one is ignored.
-const fn renewing_of(channel: Channel, ticked: bool) -> Renewing {
+/// for it, and what it might send about one is ignored. The duel of the app has
+/// no box either: it sends null, and a running renewal goes on as it was.
+const fn renewing_of(channel: Channel, ticked: Option<bool>) -> Renewing {
     match (channel, ticked) {
-        (Channel::Web, _) => Renewing::Untouched,
-        (Channel::App, true) => Renewing::Start,
-        (Channel::App, false) => Renewing::Stop,
+        (Channel::Web, _) | (Channel::App, None) => Renewing::Untouched,
+        (Channel::App, Some(true)) => Renewing::Start,
+        (Channel::App, Some(false)) => Renewing::Stop,
     }
 }
 
@@ -957,6 +959,45 @@ mod tests {
             renewal_of(&pool, &voter_key_of("12345")).await,
             Some((choice("a"), date(1, 19)))
         );
+    }
+
+    #[sqlx::test(migrator = "data::MIGRATOR")]
+    async fn an_unticked_box_stops_the_renewal(pool: PgPool) {
+        candidates(&pool).await;
+        let token = login(&pool).await;
+        let key = voter_key_of("12345");
+        set_renewal(&pool, &key, &choice("a"), date(1, 15))
+            .await
+            .unwrap();
+        let body = json!({"round": 1, "candidateId": "b", "renew": false});
+
+        vote(&pool, IN_FIRST_ROUND(), &token, &body).await;
+
+        assert_eq!(renewal_of(&pool, &key).await, None);
+    }
+
+    #[sqlx::test(migrator = "data::MIGRATOR")]
+    async fn a_ballot_without_the_box_leaves_the_renewal_alone(pool: PgPool) {
+        candidates(&pool).await;
+        let without_box = [
+            json!({"round": 1, "candidateId": "b", "renew": null}),
+            first_round_vote("b"),
+        ];
+        for (sub, body) in ["12345", "67890"].into_iter().zip(without_box) {
+            let token = login_at(&pool, IN_FIRST_ROUND(), sub).await;
+            let key = voter_key_of(sub);
+            set_renewal(&pool, &key, &choice("a"), date(1, 15))
+                .await
+                .unwrap();
+
+            let answer = vote(&pool, IN_FIRST_ROUND(), &token, &body).await;
+
+            assert_eq!(answer.status, StatusCode::CREATED);
+            assert_eq!(
+                renewal_of(&pool, &key).await,
+                Some((choice("a"), date(1, 15)))
+            );
+        }
     }
 
     async fn stored_choices(pool: &PgPool) -> Vec<Option<String>> {

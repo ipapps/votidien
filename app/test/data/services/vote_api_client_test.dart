@@ -197,6 +197,23 @@ void main() {
     });
   });
 
+  test('a ballot without the switch sends a null answer', () async {
+    final client = clientReturning(http.Response('', 201));
+
+    await client.vote(
+      token: 'session',
+      round: 2,
+      candidateId: 'alix',
+      renew: null,
+    );
+
+    expect(jsonDecode(sent.body), {
+      'round': 2,
+      'candidateId': 'alix',
+      'renew': null,
+    });
+  });
+
   test('stops the renewal', () async {
     final client = clientReturning(http.Response('', 204));
 

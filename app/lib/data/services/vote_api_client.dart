@@ -136,12 +136,13 @@ class VoteApiClient {
     return MyDayApiModel.fromJson(_decode(response));
   }
 
-  /// A null [candidateId] is a blank vote.
+  /// A null [candidateId] is a blank vote. A null [renew] leaves a running
+  /// renewal as it was.
   Future<void> vote({
     required String? token,
     required int round,
     required String? candidateId,
-    required bool renew,
+    required bool? renew,
   }) async {
     await _post(
       '/v1/vote',

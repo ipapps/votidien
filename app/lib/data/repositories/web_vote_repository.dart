@@ -54,7 +54,7 @@ class WebVoteRepository implements BallotRepository {
     required String day,
     required int round,
     required BallotChoice choice,
-    required bool renew,
+    required bool? renew,
   }) async {
     if (!_session.mayBeOpen) throw const SessionRequired();
     try {

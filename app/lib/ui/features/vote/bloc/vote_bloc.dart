@@ -88,9 +88,6 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
               ? null
               : await _lastChoiceOn(ballot),
           renew: await _startsRenewing(myDay),
-          // The website renews nothing, so no renewal of the app shows there.
-          renewalRunning:
-              _reminderRepository != null && (myDay?.renewing ?? false),
         ),
       );
     } on WebVoteClosed {
@@ -220,7 +217,7 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
         day: ballot.day,
         round: ballot.round,
         choice: choice,
-        renew: ballot.asksRenewal,
+        renew: ballot.renewAnswer,
       );
       emit(
         VoteDone(
@@ -237,10 +234,14 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
           },
         ),
       );
-      if (ballot.asksRenewal) {
-        await _followRenewal();
-      } else {
-        await _reminderRepository?.syncRenewal(null);
+      // The duel leaves the renewal as it was, and its reminders with it.
+      switch (ballot.renewAnswer) {
+        case true:
+          await _followRenewal();
+        case false:
+          await _reminderRepository?.syncRenewal(null);
+        case null:
+          break;
       }
     } on SessionRequired {
       emit(ballot.copyWith(signInNeeded: true));
