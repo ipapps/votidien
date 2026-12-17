@@ -16,14 +16,12 @@ void main() {
     WidgetTester tester, {
     required bool renew,
     bool frozen = false,
-    bool keeps = false,
   }) async {
     await tester.pumpWidget(
       themed(
         Scaffold(
           body: RenewalChoice(
             renew: renew,
-            keeps: keeps,
             onChanged: frozen ? null : changes.add,
           ),
         ),
@@ -119,34 +117,11 @@ void main() {
     expect(find.textContaining('compté à la fin du tour'), findsOneWidget);
     expect(find.textContaining('changer de vote chaque jour'), findsOneWidget);
     expect(find.textContaining('Au 2nd tour, il compte'), findsOneWidget);
-    expect(
-      find.text(
-        'Au 2nd tour, une reconduction en cours garde son candidat : '
-        'voter la prolonge de 7\u{00A0}jours.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.textContaining('prolonge'), findsNothing);
 
     await tester.tap(find.text("J'ai compris"));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(changes, isEmpty);
-  });
-
-  testWidgets('in the duel, a running renewal is kept', (tester) async {
-    final semantics = tester.ensureSemantics();
-    await pumpChoice(tester, renew: true, keeps: true);
-
-    expect(find.text('Garder ma reconduction'), findsOneWidget);
-    expect(find.text(label), findsNothing);
-    expect(
-      tester.getSemantics(find.byType(Switch)),
-      isSemantics(
-        label: 'Garder ma reconduction',
-        hasToggledState: true,
-        isToggled: true,
-      ),
-    );
-    semantics.dispose();
   });
 }

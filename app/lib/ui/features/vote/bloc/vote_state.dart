@@ -83,9 +83,9 @@ final class VoteBallot extends VoteState {
   /// A renewal was already running when the ballot opened.
   final bool renewalRunning;
 
-  /// The duel never changes a running renewal: voting only extends it, with
-  /// its own candidate.
-  bool get keepsRenewal => round == 2 && renewalRunning;
+  /// What the vote asks of the renewal. The duel has no switch: it lets a
+  /// running renewal go on, which the server extends, and starts none.
+  bool get asksRenewal => round == 1 ? renew : renewalRunning;
 
   final bool submitting;
   final bool signInNeeded;
@@ -159,15 +159,13 @@ final class VoteDone extends VoteState {
     required this.closesAt,
     required this.renewing,
     required this.offersReminders,
-    this.extendsRenewal = false,
     this.ballotName,
   });
 
   final String closesAt;
-  final bool renewing;
 
-  /// The vote extended a running renewal, which keeps its candidate.
-  final bool extendsRenewal;
+  /// The screen says the vote is renewed: only after the first round.
+  final bool renewing;
 
   /// The right moment to offer them, and only if they are off.
   final bool offersReminders;
@@ -180,7 +178,6 @@ final class VoteDone extends VoteState {
   List<Object?> get props => [
     closesAt,
     renewing,
-    extendsRenewal,
     offersReminders,
     ballotName,
   ];

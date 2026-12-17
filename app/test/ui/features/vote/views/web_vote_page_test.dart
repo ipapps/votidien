@@ -88,7 +88,6 @@ void main() {
         VotedView(
           closesAt: '18:00',
           renewing: false,
-          extendsRenewal: false,
           offersReminders: false,
           onReminders: () {},
         ),

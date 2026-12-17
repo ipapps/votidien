@@ -15,7 +15,6 @@ class VotedView extends StatelessWidget {
     required this.renewing,
     required this.offersReminders,
     required this.onReminders,
-    required this.extendsRenewal,
     this.ballotName,
     super.key,
   });
@@ -26,13 +25,7 @@ class VotedView extends StatelessWidget {
   final String? ballotName;
   final bool renewing;
 
-  /// The duel extended a running renewal, which keeps its candidate.
-  final bool extendsRenewal;
-
   static const _renewed = 'Votre vote sera reconduit pendant 7 jours.';
-  static const _extended =
-      'Votre reconduction en cours est prolongée de 7 jours, '
-      'avec le même candidat.';
   final bool offersReminders;
   final VoidCallback onReminders;
 
@@ -61,7 +54,7 @@ class VotedView extends StatelessWidget {
                         if (renewing) ...[
                           const SizedBox(height: 16),
                           Text(
-                            extendsRenewal ? _extended : _renewed,
+                            _renewed,
                             textAlign: TextAlign.center,
                             style: bodyStyle(15, color: baroWhite),
                           ),

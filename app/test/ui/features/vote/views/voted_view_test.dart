@@ -14,7 +14,6 @@ void main() {
     WidgetTester tester, {
     String? ballotName = 'Alix Moreau',
     bool renewing = false,
-    bool extendsRenewal = false,
     bool offersReminders = false,
     VoidCallback? onReminders,
   }) async {
@@ -24,7 +23,6 @@ void main() {
           closesAt: '18:00',
           ballotName: ballotName,
           renewing: renewing,
-          extendsRenewal: extendsRenewal,
           offersReminders: offersReminders,
           onReminders: onReminders ?? () {},
         ),
@@ -88,21 +86,6 @@ void main() {
     );
   });
 
-  testWidgets('an extended renewal says it keeps its candidate', (
-    tester,
-  ) async {
-    await pumpVoted(tester, renewing: true, extendsRenewal: true);
-
-    expect(
-      find.text(
-        'Votre reconduction en cours est prolongée de 7 jours, '
-        'avec le même candidat.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.textContaining('sera reconduit'), findsNothing);
-  });
-
   testWidgets('without a renewal, no word of it', (tester) async {
     await pumpVoted(tester);
 
@@ -155,7 +138,6 @@ void main() {
         extra: VotedView(
           closesAt: '18:00',
           renewing: false,
-          extendsRenewal: false,
           offersReminders: false,
           onReminders: () {},
         ),

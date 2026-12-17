@@ -295,17 +295,17 @@ void main() {
       when(
         () => client.vote(
           token: 'session',
-          round: 1,
+          round: any(named: 'round'),
           candidateId: 'alix',
           renew: any(named: 'renew'),
         ),
       ).thenAnswer((_) async {});
     }
 
-    Future<void> vote({required bool renew}) {
+    Future<void> vote({required bool renew, int round = 1}) {
       return repository.vote(
         day: '2027-01-12',
-        round: 1,
+        round: round,
         choice: const CandidateChoice('alix'),
         renew: renew,
       );
@@ -345,6 +345,20 @@ void main() {
       verify(() => store.delete('renewal_refused')).called(1);
       verifyNever(() => store.write('renewal_refused', any()));
     });
+
+    for (final renew in [true, false]) {
+      test(
+        'the duel has no switch, so it leaves it as it was: $renew',
+        () async {
+          serverAccepts();
+
+          await vote(renew: renew, round: 2);
+
+          verifyNever(() => store.write('renewal_refused', any()));
+          verifyNever(() => store.delete('renewal_refused'));
+        },
+      );
+    }
 
     test('a refusal stays even if the answer of the server is lost', () async {
       voteAnswers(500);

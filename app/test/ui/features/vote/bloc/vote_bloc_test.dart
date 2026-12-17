@@ -1019,14 +1019,19 @@ void main() {
     expect(ballot.renew, isFalse);
   });
 
-  group('a renewal running at the duel', () {
-    const renewing = MyDay(
+  group('the duel says nothing of the renewal', () {
+    final renewing = MyDay(
       votedRound1: true,
       votedRound2: false,
       renewing: true,
+      renewalEndsAt: DateTime.utc(2027, 1, 19, 19),
     );
 
-    VoteBallot duelBallot({bool renew = true, bool submitting = false}) {
+    VoteBallot duelBallot({
+      required bool renewalRunning,
+      bool renew = true,
+      bool submitting = false,
+    }) {
       return VoteBallot(
         day: '2027-01-12',
         round: 2,
@@ -1035,13 +1040,24 @@ void main() {
         candidates: [alix],
         pickedId: 'alix',
         renew: renew,
-        renewalRunning: true,
+        renewalRunning: renewalRunning,
         submitting: submitting,
       );
     }
 
+    void voting({required bool renew}) {
+      when(
+        () => voteRepository.vote(
+          day: '2027-01-12',
+          round: 2,
+          choice: const CandidateChoice('alix'),
+          renew: renew,
+        ),
+      ).thenAnswer((_) async {});
+    }
+
     blocTest<VoteBloc, VoteState>(
-      'the duel knows it keeps the renewal',
+      'the duel knows a renewal runs',
       setUp: () {
         when(todayRepository.getToday).thenAnswer(
           (_) async => today(open: openRound(round: 2), duel: duel),
@@ -1051,70 +1067,55 @@ void main() {
       build: build,
       act: (bloc) => bloc.add(const VoteStarted()),
       verify: (bloc) {
-        final ballot = bloc.state as VoteBallot;
-        expect(ballot.renewalRunning, isTrue);
-        expect(ballot.keepsRenewal, isTrue);
+        expect((bloc.state as VoteBallot).renewalRunning, isTrue);
       },
     );
 
     blocTest<VoteBloc, VoteState>(
-      'the first round changes the renewal, it does not keep it',
-      setUp: () => when(voteRepository.getMyDay).thenAnswer(
-        (_) async => const MyDay(
-          votedRound1: false,
-          votedRound2: false,
-          renewing: true,
+      'a running renewal goes on, and the vote says nothing of it',
+      setUp: () {
+        voting(renew: true);
+        when(voteRepository.getMyDay).thenAnswer((_) async => renewing);
+      },
+      build: build,
+      seed: () => duelBallot(renewalRunning: true, renew: false),
+      act: (bloc) => bloc.add(const VoteSubmitted()),
+      expect: () => [
+        duelBallot(renewalRunning: true, renew: false, submitting: true),
+        VoteDone(
+          closesAt: '20:00',
+          renewing: false,
+          offersReminders: true,
+          ballotName: alix.name,
         ),
-      ),
-      build: build,
-      act: (bloc) => bloc.add(const VoteStarted()),
-      verify: (bloc) {
-        final ballot = bloc.state as VoteBallot;
-        expect(ballot.renewalRunning, isTrue);
-        expect(ballot.keepsRenewal, isFalse);
+      ],
+      verify: (_) {
+        verify(reminderRepository.askForRenewalEnd).called(1);
+        verify(
+          () => reminderRepository.syncRenewal(DateTime.utc(2027, 1, 19, 19)),
+        ).called(1);
       },
     );
 
     blocTest<VoteBloc, VoteState>(
-      'without a renewal, the duel starts one',
-      setUp: () => when(todayRepository.getToday).thenAnswer(
-        (_) async => today(open: openRound(round: 2), duel: duel),
-      ),
+      'without a renewal, the duel starts none',
+      setUp: () => voting(renew: false),
       build: build,
-      act: (bloc) => bloc.add(const VoteStarted()),
-      verify: (bloc) {
-        expect((bloc.state as VoteBallot).keepsRenewal, isFalse);
+      seed: () => duelBallot(renewalRunning: false),
+      act: (bloc) => bloc.add(const VoteSubmitted()),
+      expect: () => [
+        duelBallot(renewalRunning: false, submitting: true),
+        VoteDone(
+          closesAt: '20:00',
+          renewing: false,
+          offersReminders: true,
+          ballotName: alix.name,
+        ),
+      ],
+      verify: (_) {
+        verifyNever(reminderRepository.askForRenewalEnd);
+        verify(() => reminderRepository.syncRenewal(null)).called(1);
       },
     );
-
-    for (final renew in [true, false]) {
-      blocTest<VoteBloc, VoteState>(
-        'the vote says the renewal is extended: $renew',
-        setUp: () {
-          when(
-            () => voteRepository.vote(
-              day: '2027-01-12',
-              round: 2,
-              choice: const CandidateChoice('alix'),
-              renew: renew,
-            ),
-          ).thenAnswer((_) async {});
-          when(voteRepository.getMyDay).thenAnswer((_) async => renewing);
-        },
-        build: build,
-        seed: () => duelBallot(renew: renew),
-        act: (bloc) => bloc.add(const VoteSubmitted()),
-        expect: () => [
-          duelBallot(renew: renew, submitting: true),
-          VoteDone(
-            closesAt: '20:00',
-            renewing: renew,
-            extendsRenewal: renew,
-            offersReminders: true,
-            ballotName: alix.name,
-          ),
-        ],
-      );
-    }
   });
 }

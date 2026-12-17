@@ -101,8 +101,10 @@ class VoteRepository implements BallotRepository {
     required BallotChoice choice,
     required bool renew,
   }) async {
+    // Only the first round has the switch, so only its answer is kept.
+    final switched = round == 1;
     // Before the answer, which may get lost after the server took the vote.
-    if (!renew) await _keepRefusal(refused: true);
+    if (switched && !renew) await _keepRefusal(refused: true);
     try {
       await _withSession(
         (token) => _apiClient.vote(
@@ -120,7 +122,7 @@ class VoteRepository implements BallotRepository {
       throw const VoteUnavailable();
     }
     await _keepChoice(day, round, choice);
-    if (renew) await _keepRefusal(refused: false);
+    if (switched && renew) await _keepRefusal(refused: false);
   }
 
   /// The vote is in: a phone that cannot keep the choice only loses it at the

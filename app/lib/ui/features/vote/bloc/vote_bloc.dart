@@ -220,13 +220,12 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
         day: ballot.day,
         round: ballot.round,
         choice: choice,
-        renew: ballot.renew,
+        renew: ballot.asksRenewal,
       );
       emit(
         VoteDone(
           closesAt: ballot.closesAt,
-          renewing: ballot.renew,
-          extendsRenewal: ballot.renew && ballot.keepsRenewal,
+          renewing: ballot.round == 1 && ballot.renew,
           offersReminders: !(await _reminderRepository?.isEnabled() ?? true),
           ballotName: switch (choice) {
             CandidateChoice(:final candidateId) =>
@@ -238,7 +237,7 @@ class VoteBloc extends Bloc<VoteEvent, VoteState> {
           },
         ),
       );
-      if (ballot.renew) {
+      if (ballot.asksRenewal) {
         await _followRenewal();
       } else {
         await _reminderRepository?.syncRenewal(null);

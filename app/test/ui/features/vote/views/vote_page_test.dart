@@ -16,8 +16,8 @@ import 'package:votidien/ui/core/states.dart';
 import 'package:votidien/ui/core/theme.dart';
 import 'package:votidien/ui/features/vote/bloc/vote_bloc.dart';
 import 'package:votidien/ui/features/vote/views/ballot.dart';
+import 'package:votidien/ui/features/vote/views/renewal_choice.dart';
 import 'package:votidien/ui/features/vote/views/vote_page.dart';
-import 'package:votidien/ui/features/vote/views/voted_view.dart';
 
 import '../../../../helpers/fake_link_launcher.dart';
 import '../../../../helpers/fixtures.dart';
@@ -530,35 +530,25 @@ void main() {
       verify(() => bloc.add(const VoteRenewalChanged(renew: false))).called(1);
     });
 
-    testWidgets('in the duel, a running renewal is kept and extended', (
-      tester,
-    ) async {
-      await pumpView(
+    for (final running in [true, false]) {
+      testWidgets('the duel says nothing of the renewal: $running', (
         tester,
-        ballot(round: 2, pickedId: 'alix', renew: true, renewalRunning: true),
-      );
+      ) async {
+        await pumpView(
+          tester,
+          ballot(
+            round: 2,
+            pickedId: 'alix',
+            renew: true,
+            renewalRunning: running,
+          ),
+        );
 
-      expect(find.text('Garder ma reconduction'), findsOneWidget);
-      expect(find.text('reconduction prolongée de 7 jours'), findsOneWidget);
-      expect(find.text('vote reconduit sur 7 jours'), findsNothing);
-    });
-
-    testWidgets('the blue screen says an extended renewal', (tester) async {
-      await pumpView(
-        tester,
-        const VoteDone(
-          closesAt: '20:00',
-          renewing: true,
-          extendsRenewal: true,
-          offersReminders: false,
-        ),
-      );
-
-      expect(
-        tester.widget<VotedView>(find.byType(VotedView)).extendsRenewal,
-        isTrue,
-      );
-    });
+        expect(find.byType(RenewalChoice), findsNothing);
+        expect(find.textContaining('reconduction'), findsNothing);
+        expect(find.textContaining('reconduit'), findsNothing);
+      });
+    }
 
     testWidgets('the button says when the vote is renewed', (tester) async {
       await pumpView(tester, ballot(pickedId: 'alix', renew: true));

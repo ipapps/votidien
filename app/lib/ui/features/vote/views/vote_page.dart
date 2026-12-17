@@ -90,7 +90,6 @@ class VoteView extends StatelessWidget {
           VoteDone(
             :final closesAt,
             :final renewing,
-            :final extendsRenewal,
             :final offersReminders,
             :final ballotName,
           ) =>
@@ -98,7 +97,6 @@ class VoteView extends StatelessWidget {
               closesAt: closesAt,
               ballotName: ballotName,
               renewing: renewing,
-              extendsRenewal: extendsRenewal,
               offersReminders: offersReminders,
               onReminders: () => context.read<VoteBloc>().add(
                 const VoteRemindersRequested(),
@@ -137,6 +135,9 @@ class _Ballot extends StatelessWidget {
   final VoteBallot ballot;
   final bool offersRenewal;
 
+  /// Only the first round has the switch: the duel says nothing of it.
+  bool get _offersRenewal => offersRenewal && ballot.round == 1;
+
   @override
   Widget build(BuildContext context) {
     final bloc = context.read<VoteBloc>();
@@ -166,10 +167,9 @@ class _Ballot extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
               child: Column(
                 children: [
-                  if (offersRenewal)
+                  if (_offersRenewal)
                     RenewalChoice(
                       renew: ballot.renew,
-                      keeps: ballot.keepsRenewal,
                       onChanged: ballot.submitting
                           ? null
                           : (renew) =>
@@ -185,12 +185,9 @@ class _Ballot extends StatelessWidget {
                     ),
                   BaroButton(
                     label: 'Voter',
-                    caption: switch (offersRenewal && ballot.renew) {
-                      false => null,
-                      true when ballot.keepsRenewal =>
-                        'reconduction prolongée de 7 jours',
-                      true => 'vote reconduit sur 7 jours',
-                    },
+                    caption: _offersRenewal && ballot.renew
+                        ? 'vote reconduit sur 7 jours'
+                        : null,
                     live: true,
                     onPressed: ballot.choice == null || ballot.submitting
                         ? null
