@@ -4,6 +4,42 @@ Les versions de Votidien envoyées sur l'App Store et Google Play. Le numéro de
 
 Le code est public depuis la 0.3.0 : chaque version a désormais son tag, `v0.3.0` et les suivants. La 0.1.0 et la 0.2.0 sont antérieures et n'en ont pas.
 
+## [1.0.0] (11), le 17 décembre 2026
+
+### Ajouté
+
+- **L'iPad et les tablettes.** L'app remplit l'écran, debout ou couchée. Chaque écran garde sa colonne au milieu, et le bandeau bleu va d'un bord à l'autre. À partir de 900 points de large, l'accueil met la journée à gauche et les résultats d'hier soir à droite, comme le site.
+- **Les grands caractères.** Le texte suit la taille choisie sur le téléphone jusqu'à deux fois, les titres et les chiffres jusqu'à 1,3 fois, comme les grands titres d'iOS. Un bouton grandit avec son libellé au lieu de le couper. Un lecteur d'écran lit la courbe d'un candidat en une phrase, de son premier à son dernier soir.
+- **Le dernier rappel prévient.** Le téléphone connaît les rappels des sept prochains jours. Six jours après la dernière ouverture de l'app, le premier rappel du jour dit : « Vous n'avez pas ouvert Votidien depuis 6 jours. Vos rappels s'arrêtent ce soir. »
+- **Le numéro de version**, en bas d'À propos.
+
+### Modifié
+
+- **Le duel ne parle plus de reconduction.** Son bulletin n'a plus de case. Une reconduction en cours continue, et le vote au duel la prolonge, toujours avec le candidat du 1er tour. Sans reconduction en cours, le duel n'en lance aucune.
+- **Après un vote reconduit**, l'écran dit seulement : « Votre vote sera reconduit pendant 7 jours. »
+- **Toucher l'onglet déjà ouvert** le ramène à son début.
+- **Ce que garde l'app reste sur le téléphone.** Sur iOS, dans le trousseau de cet appareil seulement, hors des sauvegardes. Sur Android, ni sauvegarde ni transfert vers un nouveau téléphone.
+- Le partage du 1er tour ne s'affiche plus sur l'onglet du duel, et une roue tourne pendant que la carte se prépare.
+- « 1 soirée » au singulier, et « 8h » sur le site comme dans l'app.
+- Une adresse inconnue du site de vote mène à la journée, et non plus à une page d'erreur en anglais.
+
+### Corrigé
+
+- Une erreur imprévue ne fige plus l'écran. Un vote accepté reste compté si le téléphone ne peut pas garder le choix, et un effacement qui échoue se refait au lieu de rester sur le chargement.
+- La connexion Google qui échoue à démarrer réessaie à la connexion suivante, au lieu d'échouer jusqu'au redémarrage.
+- Un rappel dû dans moins de 30 secondes ne fait plus échouer toute la liste.
+- Revenir dans l'app pendant un effacement attend la fin de l'effacement, et un onglet caché ne relit plus rien.
+- Un lien que le téléphone ne sait pas ouvrir ne casse rien.
+- Tendances garde la mesure choisie pendant un chargement.
+
+### Retiré
+
+- L'Historique et les Résultats d'un jour, qu'aucun onglet ni lien n'ouvrait plus.
+
+### Qualité
+
+- Chaque ligne de l'app tourne dans au moins un test, et la mutation juge ces tests avant chaque version : l'app a 1 446 tests. La connexion du site a les siens, dans Chrome et sur la VM.
+
 ## [0.4.0] (10), le 13 décembre 2026
 
 ### Ajouté
