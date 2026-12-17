@@ -13,6 +13,8 @@
 # Each file is mutated against its own test, at the same path under test/. A
 # part file is mutated against the test of its library, and a file without a
 # test of its own against every test file that imports it, never a helper.
+# The package of the sign-in of the website is mutated too, each file against
+# its own test, in Chrome when that test needs a browser.
 #
 # The logic takes every rule. The interface, a file that declares a widget, a
 # painter or a clipper, and the theme, keeps its numbers and its arithmetic:
@@ -42,13 +44,25 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 all_files() {
-  find lib -name '*.dart' -not -path 'lib/l10n/*' -not -path lib/main.dart |
-    sort
+  {
+    find lib -name '*.dart' -not -path 'lib/l10n/*' -not -path lib/main.dart
+    # The sign-in of the website, in its own package. Its entry only exports,
+    # and its exception has nothing to mutate.
+    find packages/web_sign_in/lib -name '*.dart' \
+      -not -name web_sign_in.dart -not -name apple_window_closed.dart
+  } | sort
 }
 
 # The test files that judge a file of lib/.
 judges() {
   local library=$1 part own
+  case "$1" in
+    packages/*/lib/*)
+      own=$(echo "$1" | sed 's#/lib/#/test/#; s#\.dart$#_test.dart#')
+      if [ -f "$own" ]; then echo "$own"; fi
+      return
+      ;;
+  esac
   part=$(sed -n "s/^part of '\(.*\)';\$/\1/p" "$1")
   if [ -n "$part" ]; then library="$(dirname "$1")/$part"; fi
   own=$(echo "$library" | sed 's#^lib/#test/#; s#\.dart$#_test.dart#')
@@ -88,6 +102,16 @@ elif [ $# -eq 0 ]; then
           fi
         done
       done
+      # A helper of the tests of a package judges all of the package.
+      case "$src" in
+        packages/*)
+          package=${src%%/lib/*}
+          if echo "$changed" | grep "^$package/test/" | grep -qv '_test\.dart$'
+          then
+            hit=1
+          fi
+          ;;
+      esac
       if [ "$hit" -eq 1 ]; then selected+=("$src"); fi
     done
     echo "Since $base: ${#selected[@]} files to mutate."
@@ -129,12 +153,23 @@ while IFS=$'\t' read -r weight kind src tests; do
   done
   loads[least]=$((loads[least] + weight))
   mkdir -p "$work/w$least/configs/$kind"
+  # A package runs its own tests, in Chrome when they need a browser.
+  dir=. run="$tests"
+  case "$src" in
+    packages/*)
+      dir=${src%%/lib/*}
+      run=$(for test in $tests; do printf '%s ' "${test#"$dir"/}"; done)
+      if grep -q "@TestOn('browser')" $tests; then
+        run="--platform chrome $run"
+      fi
+      ;;
+  esac
   cat > "$work/w$least/configs/$kind/$(echo "$src" | tr '/' '_').xml" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
 <mutations version="1.2">
   <files><file>$src</file></files>
   <commands>
-    <command group="test" expected-return="0" timeout="300">flutter test --no-pub $tests</command>
+    <command group="test" expected-return="0" timeout="300" working-directory="$dir">flutter test --no-pub $run</command>
   </commands>
 </mutations>
 XML
@@ -159,6 +194,7 @@ worker() {
     "$app/" "$dir/app/" || return 1
   cd "$dir/app" || return 1
   flutter pub get > /dev/null || return 1
+  (cd packages/web_sign_in && flutter pub get > /dev/null) || return 1
   mutate "$dir/configs/logic" "$out/logic" \
     "$app/tool/mutation_rules.xml" "$app/tool/mutation_rules_numbers.xml" ||
     status=1
