@@ -353,33 +353,18 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     }
 
-    testWidgets('keep their lines when the usual text cuts none at rest', (
+    testWidgets('keep their lines at the usual text size, even cut', (
       tester,
     ) async {
-      // Basile fits after his share on the first evening and in his bar on
-      // the second: he would be cut only on the way between.
-      await tester.pumpWidget(
-        race(const [
-          RaceFrame(day: '2027-01-10', shares: {'alix': 600, 'basile': 100}),
-          RaceFrame(day: '2027-01-11', shares: {'alix': 400, 'basile': 380}),
-        ], width: 420),
-      );
+      // On the first evening, Camille Aubert fits neither in her bar nor
+      // after her share: she is cut, as she always was.
+      await tester.pumpWidget(race(replay, width: 420));
 
       expect(above(tester), everyElement(isFalse));
       expect(
         tester.getSize(find.byType(RaceRow).first).height,
         raceRowHeight,
       );
-    });
-
-    testWidgets('all go over their bars when the usual text cuts one', (
-      tester,
-    ) async {
-      // On the first evening, Camille Aubert fits neither in her bar nor
-      // after her share.
-      await tester.pumpWidget(race(replay, width: 420));
-
-      expect(above(tester), [true, true, true, true]);
     });
 
     testWidgets('all go over their bars when a larger text would cut one', (

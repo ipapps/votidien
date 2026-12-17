@@ -141,49 +141,39 @@ class _Race {
     return id == _blankId ? 'Vote blanc' : candidates[id]?.name ?? id;
   }
 
-  /// The sizes of the race at the text size of the phone. When a name would
-  /// be cut on the line of its bar, every name goes over its bar, so that the
-  /// lines keep one height all along. The usual text judges each evening at
-  /// rest, so that a name cut only on the way between two evenings leaves
-  /// the lines as they are; a larger one, every length the replay goes
-  /// through.
+  /// The sizes of the race at the text size of the phone. When a larger
+  /// text would cut a name on the line of its bar at some evening of the
+  /// replay, after the widest share it shows, every name goes over its bar,
+  /// so that the lines keep one height all along. The usual text keeps every
+  /// name on its line, a name too long cut short.
   RaceSizes sizesFor(BuildContext context, double width) {
     final sizes = RaceSizes.of(context, width: width);
-    final usual = MediaQuery.textScalerOf(context).scale(1) <= 1;
-    List<({double fill, double share})> evenings(String id) => [
+    if (MediaQuery.textScalerOf(context).scale(1) <= 1) return sizes;
+    List<double> fills(String id) => [
       for (final frame in frames)
         if (ids.map((other) => value(frame, other)).fold(0, max)
             case final highest when highest > 0)
-          (
-            fill: value(frame, id) / highest,
-            share: textSize(
-              context,
-              percentText(value(frame, id)),
-              raceValueStyle(),
-            ).width,
-          ),
+          value(frame, id) / highest,
     ];
-    bool fits(String id, List<({double fill, double share})> judged) {
-      final fills = [for (final evening in judged) evening.fill];
-      return nameFitsLine(
-        nameWidth: textSize(context, name(id), raceNameStyle()).width,
-        shareWidth: judged.map((evening) => evening.share).reduce(max),
-        width: width,
-        shortest: fills.reduce(min),
-        longest: fills.reduce(max),
-        sizes: sizes,
-      );
-    }
-
     final cut = ids.any((id) {
-      final all = evenings(id);
-      if (all.isEmpty) return false;
-      final judged = usual
-          ? [
-              for (final evening in all) [evening],
-            ]
-          : [all];
-      return judged.any((part) => !fits(id, part));
+      final all = fills(id);
+      return all.isNotEmpty &&
+          !nameFitsLine(
+            nameWidth: textSize(context, name(id), raceNameStyle()).width,
+            shareWidth: frames
+                .map(
+                  (frame) => textSize(
+                    context,
+                    percentText(value(frame, id)),
+                    raceValueStyle(),
+                  ).width,
+                )
+                .reduce(max),
+            width: width,
+            shortest: all.reduce(min),
+            longest: all.reduce(max),
+            sizes: sizes,
+          );
     });
     return cut ? sizes.withNamesAbove() : sizes;
   }

@@ -11,6 +11,7 @@ import 'package:votidien/domain/models/today.dart';
 import 'package:votidien/domain/models/trends.dart';
 import 'package:votidien/domain/use_cases/compute_candidate_record.dart';
 import 'package:votidien/ui/core/french_format.dart';
+import 'package:votidien/ui/core/race_row.dart';
 import 'package:votidien/ui/features/about/bloc/about_bloc.dart';
 import 'package:votidien/ui/features/about/views/about_page.dart';
 import 'package:votidien/ui/features/candidates/bloc/candidate_bloc.dart';
@@ -51,14 +52,18 @@ Iterable<RenderParagraph> _paragraphs(WidgetTester tester) sync* {
 /// than they may take, or more width than their box for a single word: a
 /// fixed size cuts a text without any error, and a narrow one breaks a word
 /// in two.
-List<String> _cutTexts(WidgetTester tester) {
+List<String> _cutTexts(
+  WidgetTester tester, {
+  Set<RenderObject?> spared = const {},
+}) {
   return [
     for (final paragraph in _paragraphs(tester))
-      if (paragraph.didExceedMaxLines ||
-          paragraph.getMaxIntrinsicHeight(paragraph.size.width) >
-              paragraph.size.height + 0.5 ||
-          paragraph.getMinIntrinsicWidth(double.infinity) >
-              paragraph.size.width + 0.5)
+      if (!spared.contains(paragraph) &&
+          (paragraph.didExceedMaxLines ||
+              paragraph.getMaxIntrinsicHeight(paragraph.size.width) >
+                  paragraph.size.height + 0.5 ||
+              paragraph.getMinIntrinsicWidth(double.infinity) >
+                  paragraph.size.width + 0.5))
         paragraph.text.toPlainText(),
   ];
 }
@@ -85,10 +90,29 @@ List<String> _overlappingTexts(WidgetTester tester) {
 
 /// Nothing overflows, and every text shows whole, on its own. The [overlays]
 /// of the vote pass over its cards by design: the cards scroll under its
-/// panel, and the ballot falls into the box.
-void _expectHolds(WidgetTester tester, {bool overlays = false}) {
+/// panel, and the ballot falls into the box. At the usual text size, a name
+/// too long for the line of its bar ends in « … », as it always has: the
+/// race spares its [cutNames].
+void _expectHolds(
+  WidgetTester tester, {
+  bool overlays = false,
+  bool cutNames = false,
+}) {
   expect(tester.takeException(), isNull);
-  expect(_cutTexts(tester), isEmpty);
+  final spared = {
+    if (cutNames)
+      for (final element
+          in find
+              .descendant(
+                of: find.byType(RaceRow),
+                matching: find.byType(RichText),
+              )
+              .evaluate())
+        if (element.renderObject case final RenderParagraph paragraph
+            when paragraph.overflow == TextOverflow.ellipsis)
+          paragraph,
+  };
+  expect(_cutTexts(tester, spared: spared), isEmpty);
   if (!overlays) expect(_overlappingTexts(tester), isEmpty);
 }
 
@@ -357,7 +381,7 @@ void main() {
         await pumpHome(tester, morning(), whole: true);
 
         expect(find.text('Hier soir'), findsOneWidget);
-        _expectHolds(tester);
+        _expectHolds(tester, cutNames: phone.textScale == 1);
       });
 
       testWidgets('the duel of last night holds', (tester) async {
